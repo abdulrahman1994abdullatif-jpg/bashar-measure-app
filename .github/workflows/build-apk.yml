@@ -1,12 +1,13 @@
-name: Build APK
+name: Build apps
 on:
   push:
     branches: [main]
+    paths-ignore: ['data/**', 'README.md']
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,19 +18,50 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Copy web app into Android assets
+        run: mkdir -p app/src/main/assets/www && cp web/index.html app/src/main/assets/www/index.html
       - name: Build release APK
         env:
           VERSION_CODE: ${{ github.run_number }}
         run: gradle :app:assembleRelease --no-daemon
-      - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk bashar-measure.apk
+      - run: cp app/build/outputs/apk/release/app-release.apk miqyas.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: bashar-measure-apk
-          path: bashar-measure.apk
+          name: apk
+          path: miqyas.apk
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Copy web app
+        run: copy ..\web\index.html index.html
+        shell: cmd
+      - run: npm install --no-audit --no-fund
+      - name: Set version
+        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
+      - name: Build Windows app
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            desktop/dist/*.exe
+  release:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" bashar-measure.apk --title "قياس بيت بشار $TAG" --notes "APK build ${{ github.sha }}"
+          gh release create "$TAG" out/apk/miqyas.apk out/windows/*.exe --repo "${{ github.repository }}" --title "مقياس $TAG" --notes "Android APK and Windows app. Build ${{ github.sha }}"

@@ -1,3 +1,7 @@
 build/
 .gradle/
 local.properties
+app/src/main/assets/www/index.html
+desktop/index.html
+desktop/node_modules/
+desktop/dist/

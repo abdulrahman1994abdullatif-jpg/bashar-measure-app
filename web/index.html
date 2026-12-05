@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffc20e">
+<title>مقياس</title>
+<style>
+/* VOICE: practical site tool, calm, big targets, works with dusty fingers
+   IDEA: a contractor's tape measure and a marked-up site plan
+   PICTURE: the plan itself, with the real rooms drawn over the original
+   COLOUR and TYPE: white ground, graphite ink, tape-measure yellow accent, blue for reality; system Arabic sans
+   LAYOUT: one column, sticky top bar, plan canvas first, sheets below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--card:light-dark(#f4f5f6,#1f2226);--ink:light-dark(#1b1f23,#eceef0);--mut:light-dark(#5d656d,#a3abb3);--line:light-dark(#d9dde1,#33383e);--acc:#ffc20e;--acc-ink:#1b1f23;--ok:light-dark(#1f8a4c,#4cc283);--warn:light-dark(#b86e00,#f0a531);--bad:light-dark(#c62828,#ff6b6b);--real:light-dark(#1565c0,#64b5f6);--wall:light-dark(#2b3035,#c9cfd5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic","Noto Sans Arabic",Tahoma,system-ui,sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:var(--acc);color:var(--acc-ink);padding:8px 12px}
+.hrow{display:flex;align-items:center;gap:8px}
+header h1{font-size:18px;margin:0;flex:1;line-height:1.2}
+header small{display:block;font-weight:400;font-size:13px}
+nav{display:flex;gap:6px;margin-top:6px;overflow-x:auto}
+nav:empty{display:none}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+header button{background:rgba(255,255,255,.55);border-color:rgba(0,0,0,.15);color:var(--acc-ink)}
+header button[aria-current=true]{background:var(--acc-ink);color:var(--acc)}
+.pri{background:var(--acc);color:var(--acc-ink);border-color:#d9a300;font-weight:700}
+.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dng{color:var(--bad)}
+.btn input{display:none}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+main{max-width:860px;margin:0 auto;padding:12px}
+.cv{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);height:62vh;min-height:320px;touch-action:none;user-select:none;-webkit-user-select:none}
+.cv svg{width:100%;height:100%;display:block}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:6px 0}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-inline-end:4px;vertical-align:3px}
+h2{font-size:22px;margin:18px 0 6px;line-height:1.2}
+h3{font-size:17px;margin:18px 0 8px}
+.mut{color:var(--mut);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wl{font-weight:700;font-size:18px;background:var(--ink);color:var(--bg);border-radius:8px;padding:0 10px;min-width:44px;text-align:center}
+label.f{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:2px}
+input[type=number],input[type=text],select,textarea{font:inherit;font-size:18px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input[type=number]{direction:ltr;text-align:center;font-weight:700}
+.w7{width:7.5em}.w5{width:5.5em}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;min-height:44px}
+.chk input{width:22px;height:22px}
+.badge{font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.b-ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.b-warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.b-bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.b-none{background:var(--line);color:var(--mut)}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.thumbs figure{margin:0;position:relative}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.thumbs button{position:absolute;top:-6px;inset-inline-start:-6px;min-height:28px;width:28px;padding:0;border-radius:50%;font-size:14px;background:var(--bad);color:#fff;border:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.check{border-inline-start:4px solid var(--line);padding:6px 10px;margin:6px 0;background:var(--card);border-radius:6px}
+.check.ok{border-color:var(--ok)}.check.warn{border-color:var(--warn)}.check.bad{border-color:var(--bad)}
+.tip{background:color-mix(in srgb,var(--acc) 18%,var(--bg));border-radius:10px;padding:10px 12px;font-size:15px;margin:8px 0}
+.banner{background:color-mix(in srgb,var(--bad) 12%,var(--bg));border:1px solid var(--bad);padding:10px;border-radius:10px;margin:8px 0}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.list{display:grid;gap:8px}
+.ritem{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:start;white-space:normal}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0}
+.kpi{background:var(--card);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:26px;line-height:1.2;direction:ltr;text-align:right}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start}
+td.n,th.n{text-align:left;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+#toast.on{opacity:1}
+dialog{border:0;border-radius:14px;padding:16px;max-width:560px;width:94vw;background:var(--bg);color:var(--ink);max-height:90vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.lay{display:flex;align-items:center;gap:8px;min-height:40px;border-bottom:1px solid var(--line)}
+.lay i{width:14px;height:14px;border-radius:3px;flex:none}
+.split{display:flex;flex-direction:column;gap:12px}
+.rsplit{display:flex;flex-direction:column}.rsplit>.side{order:-1}
+@media(min-width:1000px){main{max-width:1500px}.split{display:grid;grid-template-columns:minmax(0,1fr) 400px;align-items:start}.split .cv{height:calc(100vh - 250px)}.side{position:sticky;top:130px;max-height:calc(100vh - 150px);overflow:auto}.rsplit{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:20px;align-items:start}.rsplit>.side{order:0}}
+@media print{header,.noprint,button,.tools,label.chk{display:none!important}.cv{height:60vh;border:0}details{display:block}details>*{display:block}main{max-width:none}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow"><h1 id="ttl">مقياس<small id="prog"></small></h1><button id="syb" title="مزامنة">⟳ مزامنة</button><button id="home" hidden>المشاريع</button></div>
+  <nav id="tabs"></nav>
+</header>
+<main id="main"></main>
+<div id="toast" role="status"></div>
+<dialog id="dlg"></dialog>
+<script type="application/json" id="sample">{"id":"bashar","name":"بيت بشار","v":2,"bg":{"kind":"dxf","layers":[{"name":"A-WALL","color":"#2b3035","on":true,"lines":[[20.0,-3370.0,0.0,-3370.0,0.0,-3347.0,30.0,-3347.0,30.0,-3330.0,400.0,-3106.0,400.0,-3105.0,427.0,-3105.0,427.0,-3090.0,795.0,-2867.0,795.0,-2866.0,822.0,-2866.0,822.0,-2851.0,1190.0,-2628.0,1190.0,-2627.0,1217.0,-2627.0,1217.0,-2612.0,1470.0,-2458.0,1470.0,-2455.0,1645.0,-2455.0,1645.0,-2475.0,1470.0,-2475.0,1470.0,-2480.0,20.0,-3358.0,20.0,-3370.0],[0.0,-2665.0,20.0,-2665.0,20.0,-3317.0,0.0,-3317.0,0.0,-2665.0],[0.0,-2120.0,20.0,-2120.0,20.0,-2635.0,0.0,-2635.0,0.0,-2120.0],[0.0,-1950.0,20.0,-1950.0,20.0,-2090.0,0.0,-2090.0,0.0,-1950.0],[20.0,-1750.0,0.0,-1750.0,0.0,-1462.0,20.0,-1462.0,20.0,-1750.0],[0.0,-1432.0,0.0,-1165.0,20.0,-1165.0,20.0,-1175.0,365.0,-1175.0,365.0,-1140.0,380.0,-1140.0,380.0,-1230.0,365.0,-1230.0,365.0,-1190.0,20.0,-1190.0,20.0,-1432.0,0.0,-1432.0],[920.0,-2095.0,920.0,-1455.0,790.0,-1455.0,790.0,-1440.0,935.0,-1440.0,935.0,-1600.0,955.0,-1600.0,955.0,-1615.0,935.0,-1615.0,935.0,-2095.0,1027.0,-2095.0,1027.0,-2115.0,810.0,-2115.0,810.0,-2235.0,795.0,-2235.0,795.0,-2115.0,552.0,-2115.0,552.0,-2095.0,920.0,-2095.0],[1645.0,-2095.0,1645.0,-2115.0,1205.0,-2115.0,1205.0,-2597.0,1190.0,-2597.0,1190.0,-2115.0,1067.0,-2115.0,1067.0,-2095.0,1645.0,-2095.0],[1655.0,-1950.0,1675.0,-1950.0,1675.0,-2090.0,1655.0,-2090.0,1655.0,-1950.0],[1675.0,-2450.0,1655.0,-2450.0,1655.0,-2120.0,1675.0,-2120.0,1675.0,-2450.0],[795.0,-2265.0,810.0,-2265.0,810.0,-2836.0,795.0,-2836.0,795.0,-2265.0],[0.0,-465.0,20.0,-465.0,20.0,-942.0,0.0,-942.0,0.0,-465.0],[0.0,-30.0,20.0,-30.0,20.0,-435.0,0.0,-435.0,0.0,-30.0],[512.0,-0.0,512.0,-20.0,30.0,-20.0,30.0,-0.0,512.0,-0.0],[1027.0,-0.0,1027.0,-20.0,552.0,-20.0,552.0,-0.0,1027.0,-0.0],[1645.0,-0.0,1645.0,-20.0,1067.0,-20.0,1067.0,-0.0,1645.0,-0.0],[1675.0,-115.0,1655.0,-115.0,1655.0,-30.0,1675.0,-30.0,1675.0,-115.0],[1675.0,-250.0,1655.0,-250.0,1655.0,-145.0,1675.0,-145.0,1675.0,-250.0],[1055.0,-1160.0,1075.0,-1160.0,1075.0,-1175.0,1067.0,-1175.0,1067.0,-1162.0,1040.0,-1162.0,1040.0,-767.0,1055.0,-767.0,1055.0,-1160.0],[1055.0,-1230.0,1040.0,-1230.0,1040.0,-1192.0,1055.0,-1192.0,1055.0,-1230.0],[690.0,-1185.0,690.0,-1440.0,700.0,-1440.0,700.0,-1455.0,552.0,-1455.0,552.0,-1440.0,675.0,-1440.0,675.0,-1185.0,540.0,-1185.0,540.0,-1432.0,525.0,-1432.0,525.0,-972.0,540.0,-972.0,540.0,-1170.0,1027.0,-1170.0,1027.0,-1185.0,690.0,-1185.0],[490.0,-1455.0,490.0,-1440.0,512.0,-1440.0,512.0,-1455.0,490.0,-1455.0],[490.0,-965.0,490.0,-950.0,512.0,-950.0,512.0,-965.0,490.0,-965.0],[525.0,-465.0,540.0,-465.0,540.0,-942.0,525.0,-942.0,525.0,-465.0],[420.0,-460.0,420.0,-440.0,512.0,-440.0,512.0,-460.0,420.0,-460.0],[640.0,-440.0,640.0,-460.0,552.0,-460.0,552.0,-440.0,640.0,-440.0],[900.0,-460.0,900.0,-440.0,1027.0,-440.0,1027.0,-460.0,900.0,-460.0],[230.0,-440.0,230.0,-460.0,30.0,-460.0,30.0,-440.0,230.0,-440.0],[400.0,-950.0,400.0,-965.0,380.0,-965.0,380.0,-1060.0,365.0,-1060.0,365.0,-965.0,30.0,-965.0,30.0,-950.0,400.0,-950.0],[20.0,-1095.0,0.0,-1095.0,0.0,-972.0,20.0,-972.0,20.0,-1095.0],[1655.0,-610.0,1655.0,-562.0,1675.0,-562.0,1675.0,-610.0,1655.0,-610.0],[1655.0,-400.0,1675.0,-400.0,1675.0,-532.0,1655.0,-532.0,1655.0,-400.0],[1655.0,-1750.0,1655.0,-1622.0,1675.0,-1622.0,1675.0,-1750.0,1655.0,-1750.0],[1045.0,-1615.0,1045.0,-1600.0,1125.0,-1600.0,1125.0,-1455.0,1067.0,-1455.0,1067.0,-1440.0,1389.0,-1440.0,1389.0,-1455.0,1140.0,-1455.0,1140.0,-1600.0,1390.0,-1600.0,1390.0,-1500.0,1405.0,-1500.0,1405.0,-1600.0,1645.0,-1600.0,1645.0,-1615.0,1045.0,-1615.0],[1040.0,-1390.0,1055.0,-1390.0,1055.0,-1432.0,1040.0,-1432.0,1040.0,-1390.0],[1655.0,-1455.0,1406.0,-1455.0,1406.0,-1440.0,1655.0,-1440.0,1655.0,-1182.0,1675.0,-1182.0,1675.0,-1592.0,1655.0,-1592.0,1655.0,-1455.0],[1165.0,-1175.0,1165.0,-1160.0,1645.0,-1160.0,1645.0,-1175.0,1165.0,-1175.0],[1655.0,-1040.0,1675.0,-1040.0,1675.0,-1152.0,1655.0,-1152.0,1655.0,-1040.0],[-950.0,-4750.0,-830.0,-4750.0,-830.0,-4790.0,-950.0,-4790.0,-950.0,-4750.0],[1040.0,-435.0,1055.0,-435.0,1055.0,-30.0,1040.0,-30.0,1040.0,-435.0],[1040.0,-600.0,1055.0,-600.0,1055.0,-465.0,1040.0,-465.0,1040.0,-600.0],[1040.0,-737.0,1055.0,-737.0,1055.0,-690.0,1040.0,-690.0,1040.0,-737.0],[1055.0,-555.0,1070.0,-555.0,1070.0,-540.0,1055.0,-540.0,1055.0,-555.0],[1160.0,-555.0,1645.0,-555.0,1645.0,-540.0,1160.0,-540.0,1160.0,-555.0],[1240.0,-640.0,1255.0,-640.0,1255.0,-555.0,1240.0,-555.0,1240.0,-640.0],[1240.0,-805.0,1255.0,-805.0,1255.0,-720.0,1240.0,-720.0,1240.0,-805.0],[1055.0,-820.0,1070.0,-820.0,1070.0,-805.0,1055.0,-805.0,1055.0,-820.0],[1160.0,-820.0,1645.0,-820.0,1645.0,-805.0,1160.0,-805.0,1160.0,-820.0],[1655.0,-880.0,1675.0,-880.0,1675.0,-690.0,1655.0,-690.0,1655.0,-880.0],[1075.0,-1175.0,1165.0,-1175.0,1165.0,-1160.0,1075.0,-1160.0,1075.0,-1175.0],[385.0,-2095.0,385.0,-1750.0,400.0,-1750.0,400.0,-2095.0,512.0,-2095.0,512.0,-2115.0,415.0,-2115.0,415.0,-3075.0,400.0,-3075.0,400.0,-2115.0,30.0,-2115.0,30.0,-2095.0,385.0,-2095.0],[385.0,-1650.0,385.0,-1455.0,30.0,-1455.0,30.0,-1440.0,365.0,-1440.0,365.0,-1320.0,380.0,-1320.0,380.0,-1440.0,400.0,-1440.0,400.0,-1650.0,385.0,-1650.0]]},{"name":"A-COLS","color":"#2b3035","on":true,"lines":[[30.0,-30.0,30.0,-0.0,-10.0,-0.0,-10.0,-30.0,30.0,-30.0],[552.0,-30.0,552.0,-0.0,512.0,-0.0,512.0,-30.0,552.0,-30.0],[1067.0,-30.0,1067.0,-0.0,1027.0,-0.0,1027.0,-30.0,1067.0,-30.0],[1685.0,-30.0,1685.0,-0.0,1645.0,-0.0,1645.0,-30.0,1685.0,-30.0],[30.0,-465.0,30.0,-435.0,-10.0,-435.0,-10.0,-465.0,30.0,-465.0],[552.0,-465.0,552.0,-435.0,512.0,-435.0,512.0,-465.0,552.0,-465.0],[1067.0,-465.0,1067.0,-435.0,1027.0,-435.0,1027.0,-465.0,1067.0,-465.0],[1685.0,-145.0,1685.0,-115.0,1645.0,-115.0,1645.0,-145.0,1685.0,-145.0],[1685.0,-562.0,1685.0,-532.0,1645.0,-532.0,1645.0,-562.0,1685.0,-562.0],[30.0,-972.0,30.0,-942.0,-10.0,-942.0,-10.0,-972.0,30.0,-972.0],[552.0,-972.0,552.0,-942.0,512.0,-942.0,512.0,-972.0,552.0,-972.0],[1067.0,-767.0,1067.0,-737.0,1027.0,-737.0,1027.0,-767.0,1067.0,-767.0],[1067.0,-1192.0,1067.0,-1162.0,1027.0,-1162.0,1027.0,-1192.0,1067.0,-1192.0],[1685.0,-1182.0,1685.0,-1152.0,1645.0,-1152.0,1645.0,-1182.0,1685.0,-1182.0],[30.0,-1462.0,30.0,-1432.0,-10.0,-1432.0,-10.0,-1462.0,30.0,-1462.0],[1067.0,-1462.0,1067.0,-1432.0,1027.0,-1432.0,1027.0,-1462.0,1067.0,-1462.0],[1685.0,-1622.0,1685.0,-1592.0,1645.0,-1592.0,1645.0,-1622.0,1685.0,-1622.0],[552.0,-1462.0,552.0,-1432.0,512.0,-1432.0,512.0,-1462.0,552.0,-1462.0],[30.0,-1815.0,30.0,-1785.0,-10.0,-1785.0,-10.0,-1815.0,30.0,-1815.0],[30.0,-2120.0,30.0,-2090.0,-10.0,-2090.0,-10.0,-2120.0,30.0,-2120.0],[552.0,-2120.0,552.0,-2090.0,512.0,-2090.0,512.0,-2120.0,552.0,-2120.0],[1067.0,-2120.0,1067.0,-2090.0,1027.0,-2090.0,1027.0,-2120.0,1067.0,-2120.0],[1685.0,-2120.0,1685.0,-2090.0,1645.0,-2090.0,1645.0,-2120.0,1685.0,-2120.0],[30.0,-2665.0,30.0,-2635.0,-10.0,-2635.0,-10.0,-2665.0,30.0,-2665.0],[560.0,-2665.0,560.0,-2635.0,520.0,-2635.0,520.0,-2665.0,560.0,-2665.0],[1070.0,-2665.0,1070.0,-2635.0,1030.0,-2635.0,1030.0,-2665.0,1070.0,-2665.0],[825.0,-2265.0,825.0,-2235.0,785.0,-2235.0,785.0,-2265.0,825.0,-2265.0],[427.0,-3105.0,427.0,-3075.0,387.0,-3075.0,387.0,-3105.0,427.0,-3105.0],[822.0,-2866.0,822.0,-2836.0,782.0,-2836.0,782.0,-2866.0,822.0,-2866.0],[1217.0,-2627.0,1217.0,-2597.0,1177.0,-2597.0,1177.0,-2627.0,1217.0,-2627.0],[30.0,-3347.0,30.0,-3317.0,-10.0,-3317.0,-10.0,-3347.0,30.0,-3347.0],[1685.0,-2480.0,1685.0,-2450.0,1645.0,-2450.0,1645.0,-2480.0,1685.0,-2480.0]]},{"name":"A-GLAZ","color":"#2f9fd6","on":true,"lines":[[1655.0,-250.0,1675.0,-250.0,1675.0,-400.0,1655.0,-400.0,1655.0,-250.0],[1663.0,-250.0,1663.0,-400.0],[1667.0,-250.0,1667.0,-400.0],[1655.0,-880.0,1675.0,-880.0,1675.0,-1040.0,1655.0,-1040.0,1655.0,-880.0],[1663.0,-880.0,1663.0,-1040.0],[1667.0,-880.0,1667.0,-1040.0],[1655.0,-1750.0,1675.0,-1750.0,1675.0,-1950.0,1655.0,-1950.0,1655.0,-1750.0],[1663.0,-1750.0,1663.0,-1950.0],[1667.0,-1750.0,1667.0,-1950.0],[230.0,-440.0,420.0,-440.0,420.0,-460.0,230.0,-460.0,230.0,-440.0],[230.0,-448.0,420.0,-448.0],[230.0,-452.0,420.0,-452.0],[640.0,-440.0,900.0,-440.0,900.0,-460.0,640.0,-460.0,640.0,-440.0],[640.0,-448.0,900.0,-448.0],[640.0,-452.0,900.0,-452.0],[0.0,-1750.0,20.0,-1750.0,20.0,-1950.0,0.0,-1950.0,0.0,-1750.0],[8.0,-1750.0,8.0,-1950.0],[12.0,-1750.0,12.0,-1950.0],[0.0,-1095.0,20.0,-1095.0,20.0,-1165.0,0.0,-1165.0,0.0,-1095.0],[8.0,-1095.0,8.0,-1165.0],[12.0,-1095.0,12.0,-1165.0],[1655.0,-610.0,1675.0,-610.0,1675.0,-690.0,1655.0,-690.0,1655.0,-610.0],[1663.0,-610.0,1663.0,-690.0],[1667.0,-610.0,1667.0,-690.0]]},{"name":"A-DOOR","color":"#7a8590","on":true,"lines":[[490.0,-965.0,400.0,-965.0,400.0,-961.0,490.0,-961.0,490.0,-965.0],[490.0,-875.0,456.0,-882.0,426.0,-901.0,407.0,-931.0,400.0,-965.0],[380.0,-1230.0,380.0,-1320.0,376.0,-1320.0,376.0,-1230.0,380.0,-1230.0],[290.0,-1230.0,297.0,-1264.0,316.0,-1294.0,346.0,-1313.0,380.0,-1320.0],[380.0,-1060.0,380.0,-1140.0,376.0,-1140.0,376.0,-1060.0,380.0,-1060.0],[300.0,-1060.0,306.0,-1091.0,323.0,-1117.0,349.0,-1134.0,380.0,-1140.0],[400.0,-1455.0,490.0,-1455.0,490.0,-1459.0,400.0,-1459.0,400.0,-1455.0],[400.0,-1545.0,434.0,-1538.0,464.0,-1519.0,483.0,-1489.0,490.0,-1455.0],[790.0,-1455.0,790.0,-1545.0,786.0,-1545.0,786.0,-1455.0,790.0,-1455.0],[700.0,-1455.0,707.0,-1489.0,726.0,-1519.0,756.0,-1538.0,790.0,-1545.0],[1055.0,-1230.0,1135.0,-1230.0,1135.0,-1234.0,1055.0,-1234.0,1055.0,-1230.0],[1055.0,-1310.0,1086.0,-1304.0,1112.0,-1287.0,1129.0,-1261.0,1135.0,-1230.0],[1055.0,-1390.0,1135.0,-1390.0,1135.0,-1386.0,1055.0,-1386.0,1055.0,-1390.0],[1135.0,-1390.0,1129.0,-1359.0,1112.0,-1333.0,1086.0,-1316.0,1055.0,-1310.0],[955.0,-1615.0,1045.0,-1615.0,1045.0,-1619.0,955.0,-1619.0,955.0,-1615.0],[955.0,-1705.0,989.0,-1698.0,1019.0,-1679.0,1038.0,-1649.0,1045.0,-1615.0],[1405.0,-1500.0,1405.0,-1580.0,1401.0,-1580.0,1401.0,-1500.0,1405.0,-1500.0],[1325.0,-1500.0,1331.0,-1531.0,1348.0,-1557.0,1374.0,-1574.0,1405.0,-1580.0],[1055.0,-600.0,1145.0,-600.0,1145.0,-604.0,1055.0,-604.0,1055.0,-600.0],[1055.0,-690.0,1089.0,-683.0,1119.0,-664.0,1138.0,-634.0,1145.0,-600.0],[1156.0,-540.0,1160.0,-540.0,1160.0,-450.0,1156.0,-450.0,1156.0,-540.0],[1160.0,-450.0,1126.0,-457.0,1096.0,-476.0,1077.0,-506.0,1070.0,-540.0],[1156.0,-820.0,1160.0,-820.0,1160.0,-910.0,1156.0,-910.0,1156.0,-820.0],[1070.0,-820.0,1077.0,-854.0,1096.0,-884.0,1126.0,-903.0,1160.0,-910.0],[1255.0,-640.0,1335.0,-640.0,1335.0,-644.0,1255.0,-644.0,1255.0,-640.0],[1255.0,-720.0,1286.0,-714.0,1312.0,-697.0,1329.0,-671.0,1335.0,-640.0],[400.0,-1650.0,500.0,-1650.0,500.0,-1654.0,400.0,-1654.0,400.0,-1650.0],[400.0,-1750.0,438.0,-1742.0,471.0,-1721.0,492.0,-1688.0,500.0,-1650.0]]},{"name":"A-FIXT","color":"#9aa3ab","on":true,"lines":[[555.0,-1205.0,660.0,-1205.0,660.0,-1425.0,555.0,-1425.0,555.0,-1205.0],[555.0,-1205.0,660.0,-1425.0],[660.0,-1205.0,555.0,-1425.0],[25.0,-1195.0,95.0,-1195.0,95.0,-1355.0,25.0,-1355.0,25.0,-1195.0],[31.0,-1201.0,89.0,-1201.0,89.0,-1349.0,31.0,-1349.0,31.0,-1201.0],[192.0,-1215.0,186.0,-1204.0,170.0,-1200.0,154.0,-1204.0,148.0,-1215.0,154.0,-1226.0,170.0,-1230.0,186.0,-1226.0,192.0,-1215.0],[150.0,-1440.0,190.0,-1440.0,190.0,-1422.0,150.0,-1422.0,150.0,-1440.0],[170.0,-1370.0,158.0,-1377.0,152.0,-1395.0,158.0,-1413.0,170.0,-1420.0,182.0,-1413.0,188.0,-1395.0,182.0,-1377.0,170.0,-1370.0],[1212.0,-1485.0,1206.0,-1474.0,1190.0,-1470.0,1174.0,-1474.0,1168.0,-1485.0,1174.0,-1496.0,1190.0,-1500.0,1206.0,-1496.0,1212.0,-1485.0],[1287.0,-1485.0,1281.0,-1474.0,1265.0,-1470.0,1249.0,-1474.0,1243.0,-1485.0,1249.0,-1496.0,1265.0,-1500.0,1281.0,-1496.0,1287.0,-1485.0],[1362.0,-1485.0,1356.0,-1474.0,1340.0,-1470.0,1324.0,-1474.0,1318.0,-1485.0,1324.0,-1496.0,1340.0,-1500.0,1356.0,-1496.0,1362.0,-1485.0],[1530.0,-1455.0,1570.0,-1455.0,1570.0,-1473.0,1530.0,-1473.0,1530.0,-1455.0],[1550.0,-1475.0,1538.0,-1482.0,1532.0,-1500.0,1538.0,-1518.0,1550.0,-1525.0,1562.0,-1518.0,1568.0,-1500.0,1562.0,-1482.0,1550.0,-1475.0],[20.0,-520.0,270.0,-520.0,270.0,-460.0],[80.0,-520.0,80.0,-950.0],[130.0,-465.0,190.0,-465.0,190.0,-515.0,130.0,-515.0,130.0,-465.0],[154.0,-478.0,148.0,-469.0,138.0,-473.0,138.0,-483.0,148.0,-487.0,154.0,-478.0],[184.0,-478.0,178.0,-469.0,168.0,-473.0,168.0,-483.0,178.0,-487.0,184.0,-478.0],[154.0,-502.0,148.0,-493.0,138.0,-497.0,138.0,-507.0,148.0,-511.0,154.0,-502.0],[184.0,-502.0,178.0,-493.0,168.0,-497.0,168.0,-507.0,178.0,-511.0,184.0,-502.0],[25.0,-640.0,75.0,-640.0,75.0,-740.0,25.0,-740.0,25.0,-640.0],[1380.0,-560.0,1560.0,-560.0,1560.0,-610.0,1380.0,-610.0,1380.0,-560.0],[1450.0,-585.0,1444.0,-577.0,1430.0,-573.0,1416.0,-577.0,1410.0,-585.0,1416.0,-593.0,1430.0,-597.0,1444.0,-593.0,1450.0,-585.0],[1530.0,-585.0,1524.0,-577.0,1510.0,-573.0,1496.0,-577.0,1490.0,-585.0,1496.0,-593.0,1510.0,-597.0,1524.0,-593.0,1530.0,-585.0],[1632.0,-700.0,1650.0,-700.0,1650.0,-740.0,1632.0,-740.0,1632.0,-700.0],[1580.0,-720.0,1587.0,-732.0,1605.0,-738.0,1623.0,-732.0,1630.0,-720.0,1623.0,-708.0,1605.0,-702.0,1587.0,-708.0,1580.0,-720.0],[1400.0,-730.0,1570.0,-730.0,1570.0,-800.0,1400.0,-800.0,1400.0,-730.0],[1408.0,-738.0,1562.0,-738.0,1562.0,-792.0,1408.0,-792.0,1408.0,-738.0]]},{"name":"A-STRS","color":"#9aa3ab","on":true,"lines":[[1140.0,-1280.0,1520.0,-1280.0,1520.0,-1295.0,1140.0,-1295.0,1140.0,-1280.0],[1140.0,-1190.0,1140.0,-1280.0],[1172.0,-1190.0,1172.0,-1280.0],[1204.0,-1190.0,1204.0,-1280.0],[1236.0,-1190.0,1236.0,-1280.0],[1268.0,-1190.0,1268.0,-1280.0],[1300.0,-1190.0,1300.0,-1280.0],[1140.0,-1295.0,1140.0,-1425.0],[1169.0,-1295.0,1169.0,-1425.0],[1198.0,-1295.0,1198.0,-1425.0],[1228.0,-1295.0,1228.0,-1425.0],[1257.0,-1295.0,1257.0,-1425.0],[1286.0,-1295.0,1286.0,-1425.0],[1315.0,-1295.0,1315.0,-1425.0],[1344.0,-1295.0,1344.0,-1425.0],[1374.0,-1295.0,1374.0,-1425.0],[1403.0,-1295.0,1403.0,-1425.0],[1432.0,-1295.0,1432.0,-1425.0],[1461.0,-1295.0,1461.0,-1425.0],[1490.0,-1295.0,1490.0,-1425.0],[1155.0,-1360.0,1590.0,-1360.0,1590.0,-1235.0,1165.0,-1235.0],[1177.0,-1228.0,1165.0,-1235.0,1177.0,-1242.0],[1410.0,-1295.0,1460.0,-1425.0]]}],"texts":[]},"rooms":[{"id":"r1","name":"التراس","poly":[[20,-20],[1040,-20],[1040,-440],[20,-440]]},{"id":"r2","name":"غرفة النوم الرئيسية","poly":[[1055,-20],[1654,-20],[1654,-540],[1055,-540]]},{"id":"r3","name":"المطبخ","poly":[[20,-460],[525,-460],[525,-950],[20,-950]]},{"id":"r4","name":"الصالون","poly":[[540,-460],[1040,-460],[1040,-1170],[540,-1170]]},{"id":"r5","name":"الموزع","poly":[[1055,-555],[1240,-555],[1240,-805],[1055,-805]]},{"id":"r6","name":"حمام 1","poly":[[1255,-555],[1654,-555],[1654,-805],[1255,-805]]},{"id":"r7","name":"غرفة 1","poly":[[20,-965],[365,-965],[365,-1175],[20,-1175]]},{"id":"r8","name":"غرفة 2","poly":[[1055,-820],[1655,-820],[1655,-1160],[1055,-1160]]},{"id":"r9","name":"حمام 2","poly":[[20,-1190],[365,-1190],[365,-1440],[20,-1440]]},{"id":"r10","name":"الممر","poly":[[380,-965],[525,-965],[525,-1440],[380,-1440]]},{"id":"r11","name":"الصالة والدرج","poly":[[690,-1175],[1655,-1175],[1655,-1440],[690,-1440]]},{"id":"r12","name":"البلكون الجنوبي","poly":[[21,-1455],[385,-1455],[385,-2095],[21,-2095]]},{"id":"r13","name":"غرفة 3","poly":[[400,-1455],[920,-1455],[920,-2095],[400,-2095]]},{"id":"r14","name":"المدخل","poly":[[935,-1462],[1125,-1462],[1125,-1600],[935,-1600]]},{"id":"r15","name":"المغاسل","poly":[[1140,-1455],[1390,-1455],[1390,-1600],[1140,-1600]]},{"id":"r16","name":"التواليت","poly":[[1405,-1455],[1655,-1455],[1655,-1600],[1405,-1600]]},{"id":"r17","name":"الصالة","poly":[[935,-1615],[1655,-1615],[1655,-2095],[935,-2095]]}],"meas":{},"set":{"legA":60,"legB":80}}</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const main=$('#main');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:null};
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const r1=v=>Math.round(v*10)/10;
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const TYPES={door:'باب',win:'نافذة',col:'عمود',proj:'بروز / كسرة',sock:'مقبس / مفتاح كهرباء',water:'تمديد ماء',drain:'صرف / مصرف أرضي',ac:'مكيف / فتحة تهوية',beam:'جسر في السقف',other:'أخرى'};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)}
+const dlg=$('#dlg');
+function modal(html,bind){return new Promise(res=>{dlg.innerHTML=html;dlg.showModal();const done=v=>{dlg.close();res(v)};dlg.onclose=()=>res(null);bind(done)})}
+const ask=q=>modal(`<p style="font-size:17px">${esc(q)}</p><div class="row"><button class="pri" id="dy">نعم</button><button id="dn">إلغاء</button></div>`,d=>{$('#dy').onclick=()=>d(true);$('#dn').onclick=()=>d(false)});
+const askText=(q,v='',type='text')=>modal(`<p style="font-size:17px">${esc(q)}</p><input id="dv" type="${type}" ${type==='number'?'inputmode="decimal"':''} value="${esc(v)}"><div class="row" style="margin-top:10px"><button class="pri" id="dy">حفظ</button><button id="dn">إلغاء</button></div>`,d=>{const i=$('#dv');i.focus();i.select&&i.select();$('#dy').onclick=()=>d(i.value);i.onkeydown=e=>{if(e.key==='Enter')d(i.value)};$('#dn').onclick=()=>d(null)});
+
+/* ================= storage ================= */
+let db=null,storageOK=true;const memPhotos=new Map();
+function idb(){return new Promise((res,rej)=>{try{const q=indexedDB.open('bashar-measure',1);q.onupgradeneeded=()=>{q.result.createObjectStore('kv');q.result.createObjectStore('photos')};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}})}
+function tx(store,mode,fn){return new Promise((res,rej)=>{const t=db.transaction(store,mode);const r=fn(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})}
+const mem={};
+async function kvGet(k){if(db){try{return await tx('kv','readonly',s=>s.get(k))}catch(e){}}if(k in mem)return mem[k];try{return localStorage.getItem('bm:'+k)}catch(e){return null}}
+async function kvSet(k,v){mem[k]=v;if(db){try{await tx('kv','readwrite',s=>s.put(v,k));return}catch(e){}}try{localStorage.setItem('bm:'+k,v)}catch(e){}}
+async function kvDel(k){delete mem[k];if(db){try{await tx('kv','readwrite',s=>s.delete(k))}catch(e){}}try{localStorage.removeItem('bm:'+k)}catch(e){}}
+async function putPhoto(id,blob){memPhotos.set(id,blob);if(db){try{await tx('photos','readwrite',s=>s.put(blob,id))}catch(e){toast('تعذر حفظ الصورة على الهاتف، صدّر نسخة احتياطية الآن')}}}
+async function getPhoto(id){if(memPhotos.has(id))return memPhotos.get(id);if(db){try{const b=await tx('photos','readonly',s=>s.get(id));if(b){memPhotos.set(id,b);return b}}catch(e){}}return null}
+async function delPhoto(id){memPhotos.delete(id);if(db){try{await tx('photos','readwrite',s=>s.delete(id))}catch(e){}}}
+
+/* ================= projects ================= */
+let LIST=[];let P=null;let saveT=null;
+function newProject(name){return{id:uid('j'),name,v:2,bg:{kind:'none',layers:[],texts:[]},rooms:[],walls:[],openings:[],meas:{},set:{legA:60,legB:80,wallT:15}}}
+function save(){if(!P)return;clearTimeout(saveT);saveT=setTimeout(saveNow,300)}
+async function saveNow(){if(!P)return;await kvSet('proj:'+P.id,JSON.stringify(P));const e=LIST.find(x=>x.id===P.id);const meta={id:P.id,name:P.name,updated:Date.now(),rooms:P.rooms.length};if(e)Object.assign(e,meta);else LIST.unshift(meta);await kvSet('projects',JSON.stringify(LIST));progress();autoSync()}
+async function openProject(id){const s=await kvGet('proj:'+id);if(!s){toast('تعذر فتح المشروع');return}P=JSON.parse(s);P.set=P.set||{legA:60,legB:80};P.meas=P.meas||{};P.walls=P.walls||[];P.openings=P.openings||[];prepBg();undoStack=[];go('plan')}
+function projPhotos(p){const ids=[];Object.values(p.meas||{}).forEach(m=>{Object.values(m.walls||{}).forEach(w=>ids.push(...(w.photos||[])));ids.push(...(m.photos||[]));(m.items||[]).forEach(it=>ids.push(...(it.photos||[])))});if(p.bg&&p.bg.img)ids.push(p.bg.img.pid);return ids}
+
+/* ================= model helpers ================= */
+const RB=id=>P.rooms.find(r=>r.id===id);
+const M=rid=>P.meas[rid]||(P.meas[rid]={walls:{},corners:{},diag:['',''],ceil:['',''],items:[],photos:[],note:''});
+const W=(rid,i)=>{const r=M(rid);return r.walls[i]||(r.walls[i]={m:'',approx:false,helper:false,note:'',photos:[]})};
+const planLen=(r,i)=>r1(dist(r.poly[i],r.poly[(i+1)%r.poly.length]));
+const cls=d=>d==null?'none':Math.abs(d)<2?'ok':Math.abs(d)<=5?'warn':'bad';
+function wallDiff(rid,i){const m=num(P.meas[rid]?.walls[i]?.m);return m==null?null:r1(m-planLen(RB(rid),i))}
+function cornerAngle(rid,i){const c=P.meas[rid]?.corners[i];const d=num(c&&c.d);if(d==null)return null;const a=num(P.set.legA)||60,b=num(P.set.legB)||80;const cs=(a*a+b*b-d*d)/(2*a*b);if(cs<-1||cs>1)return NaN;return Math.acos(cs)*180/Math.PI}
+const area=pts=>{let s=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];s+=a[0]*b[1]-b[0]*a[1]}return s/2};
+function normPoly(poly){if(area(poly)>0)poly.reverse();let s=0;poly.forEach((p,i)=>{const q=poly[s];if(p[1]>q[1]+5||(Math.abs(p[1]-q[1])<=5&&p[0]<q[0]))s=i});return poly.slice(s).concat(poly.slice(0,s))}
+const measured=rid=>{const r=RB(rid);let c=0;for(let i=0;i<r.poly.length;i++)if(num(P.meas[rid]?.walls[i]?.m)!=null)c++;return c};
+function roomStatus(rid){const r=RB(rid),n=r.poly.length;let done=0,worst='ok';for(let i=0;i<n;i++){const d=wallDiff(rid,i);if(d!=null){done++;const c=cls(d);if(c==='bad'||(c==='warn'&&worst==='ok'))worst=c}}if(!done)return'none';return done<n?'part':worst}
+function progress(){if(!P){$('#prog').textContent='';return}let walls=0,done=0,ph=0;P.rooms.forEach(r=>{walls+=r.poly.length;done+=measured(r.id)});projPhotos(P).forEach(()=>ph++);if(P.bg.img)ph--;$('#prog').textContent=`${done} من ${walls} جدار مقاس · ${ph} صورة`}
+/* reality: rebuild a room from measured lengths and corner angles */
+function asBuilt(rid){const r=RB(rid),V=r.poly,n=V.length,m=P.meas[rid];if(!m||!measured(rid))return null;
+  const dir=i=>{const a=V[i],b=V[(i+1)%n];return Math.atan2(b[1]-a[1],b[0]-a[0])};
+  let h=dir(0);const pts=[V[0].slice()];
+  for(let i=0;i<n;i++){const L=num(m.walls[i]?.m)??planLen(r,i);const p=pts[i];pts.push([p[0]+L*Math.cos(h),p[1]+L*Math.sin(h)]);
+    if(i<n-1){let t=dir(i+1)-dir(i);while(t>Math.PI)t-=2*Math.PI;while(t<-Math.PI)t+=2*Math.PI;const th=cornerAngle(rid,i+1);if(th!=null&&!isNaN(th)&&t<0&&Math.abs(Math.abs(t)-Math.PI/2)<0.2)t=-(Math.PI-th*Math.PI/180);h+=t}}
+  const gap=dist(pts[n],pts[0]);pts.pop();return{pts,gap,area:Math.abs(area(pts))/1e4}}
+function checks(rid){const r=RB(rid),st=M(rid),n=r.poly.length,out=[];const ms=r.poly.map((_,i)=>num(st.walls[i]?.m));
+  if(ms.every(v=>v!=null)){const ab=asBuilt(rid);const e=ab.gap;out.push([e<3?'ok':e<=6?'warn':'bad',e<3?`شكل الغرفة ينغلق جيداً (فرق ${e.toFixed(1)} سم).`:`الرسم من القياسات لا ينغلق بفرق ${e.toFixed(1)} سم. إما أن الزوايا ليست قائمة أو أن أحد القياسات خطأ. قس الزوايا (${P.set.legA}، ${P.set.legB}) وأعد قياس أطول جدارين.`])}
+  else out.push(['',`قِس كل الجدران (${ms.filter(v=>v!=null).length} من ${n}) ليتحقق التطبيق من انغلاق شكل الغرفة.`]);
+  for(let i=0;i<n;i++){const a=cornerAngle(rid,i);if(a==null)continue;if(isNaN(a)){out.push(['bad',`الزاوية ز${i+1}: الرقم غير ممكن مع ضلعين ${P.set.legA} و${P.set.legB}. أعد القياس.`]);continue}const dev=a-90,off=Math.tan(dev*Math.PI/180)*100;out.push([Math.abs(off)<0.5?'ok':Math.abs(off)<=1.5?'warn':'bad',`الزاوية ز${i+1} = ${a.toFixed(1)}°، أي ${Math.abs(off).toFixed(1)} سم ميلان لكل متر.`])}
+  if(n===4){const d1=num(st.diag[0]),d2=num(st.diag[1]);if(d1!=null&&d2!=null){const dd=Math.abs(d1-d2);out.push([dd<1.5?'ok':dd<=3?'warn':'bad',`فرق القطرين ${dd.toFixed(1)} سم${dd<1.5?'، الغرفة مستطيلة تقريباً.':'، الغرفة ليست مستطيلة تماماً.'}`])}}
+  st.items.forEach(it=>{const wi=+it.wall;const L=ms[wi]??planLen(r,wi);const f=num(it.from),w=num(it.w);if(f!=null&&w!=null&&f+w>L+1)out.push(['bad',`${TYPES[it.type]} على ج${wi+1}: البعد عن الزاوية + العرض (${f+w}) أكبر من طول الجدار (${L}).`])});
+  const c1=num(st.ceil[0]),c2=num(st.ceil[1]);if(c1!=null&&c2!=null&&Math.abs(c1-c2)>2)out.push(['warn',`ارتفاع السقف يختلف ${Math.abs(c1-c2).toFixed(1)} سم بين النقطتين.`]);
+  return out}
+
+/* ================= background (dxf / image) ================= */
+let BG={d:'',snaps:new Map(),ext:null,imgUrl:null};
+function prepBg(){BG={d:[],snaps:new Map(),ext:null,imgUrl:null};const b=P.bg;let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;
+  const addSnap=(x,y)=>{const k=Math.round(x/50)+','+Math.round(y/50);let a=BG.snaps.get(k);if(!a)BG.snaps.set(k,a=[]);if(a.length<40)a.push([x,y])};
+  (b.layers||[]).forEach(L=>{if(!L.on)return;let d='';const hid=new Set(L.hidden||[]);L.lines.forEach((l,li)=>{if(l.length<4||hid.has(li))return;d+='M'+l[0]+' '+(-l[1]);for(let i=2;i<l.length;i+=2)d+='L'+l[i]+' '+(-l[i+1]);for(let i=0;i<l.length;i+=2){const x=l[i],y=l[i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;addSnap(x,y)}});BG.d.push([L.color||'#888',d,L.name])});
+  if(b.img){const g=b.img;x0=Math.min(x0,g.ox);y0=Math.min(y0,g.oy-g.h*g.s);x1=Math.max(x1,g.ox+g.w*g.s);y1=Math.max(y1,g.oy);getPhoto(g.pid).then(bl=>{if(bl){BG.imgUrl=URL.createObjectURL(bl);if(view.name==='plan'||view.name==='cmp')drawBg()}})}
+  P.rooms.forEach(r=>r.poly.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));
+  BG.ext=x0<x1?[x0,y0,x1,y1]:[0,0,1000,800]}
+function snapPt(p,tol,skip){let best=null,bd=tol;const kx=Math.round(p[0]/50),ky=Math.round(p[1]/50),R=Math.ceil(tol/50)+1;
+  for(let i=-R;i<=R;i++)for(let j=-R;j<=R;j++){const a=BG.snaps.get((kx+i)+','+(ky+j));if(a)for(const q of a){const d=dist(p,q);if(d<bd){bd=d;best=q}}}
+  P.rooms.forEach(r=>{if(r===skip)return;r.poly.forEach(q=>{const d=dist(p,q);if(d<bd){bd=d;best=q}})});
+  return best?best.slice():null}
+
+/* ================= DXF import ================= */
+function parseDXF(text){const L=text.split(/\r?\n/);const G=[];for(let i=0;i+1<L.length;i+=2)G.push([parseInt(L[i],10),L[i+1].replace(/\s+$/,'')]);
+  let ins=0;const blocks={},ents=[];let sec=null,blk=null,i=0;
+  const readEnt=()=>{const e={t:G[i][1],g:[]};i++;while(i<G.length&&G[i][0]!==0){e.g.push(G[i]);i++}return e};
+  while(i<G.length){const[c,v]=G[i];
+    if(c===0&&v==='SECTION'){sec=G[i+1][1];i+=2;continue}
+    if(c===0&&v==='ENDSEC'){sec=null;i++;continue}
+    if(sec==='HEADER'){if(c===9&&v==='$INSUNITS'){ins=parseInt(G[i+1][1],10)||0}i++;continue}
+    if(sec==='BLOCKS'){if(c===0&&v==='BLOCK'){const e=readEnt();const g=k=>{const f=e.g.find(x=>x[0]===k);return f?f[1]:null};blk={name:g(2),bx:+g(10)||0,by:+g(20)||0,ents:[]};blocks[blk.name]=blk;continue}if(c===0&&v==='ENDBLK'){blk=null;readEnt();continue}if(c===0&&blk){blk.ents.push(readEnt());continue}i++;continue}
+    if(sec==='ENTITIES'&&c===0){ents.push(readEnt());continue}i++}
+  return{ins,blocks,ents}}
+function dxfGeometry(D){const out={},texts=[];const add=(layer,pts)=>{(out[layer]||(out[layer]={lines:[],closed:[]})).lines.push(pts)};
+  const walk=(ents,T,depth,parentLayer)=>{for(let k=0;k<ents.length;k++){const e=ents[k];const g=c=>{const f=e.g.find(x=>x[0]===c);return f?f[1]:null};const all=c=>e.g.filter(x=>x[0]===c).map(x=>+x[1]);let layer=g(8)||'0';if(layer==='0'&&parentLayer)layer=parentLayer;const tp=(x,y)=>T(x,y);
+    try{switch(e.t){
+    case'LINE':{const a=tp(+g(10),+g(20)),b=tp(+g(11),+g(21));add(layer,[a[0],a[1],b[0],b[1]]);break}
+    case'LWPOLYLINE':{const xs=all(10),ys=all(20);const pts=[];xs.forEach((x,j)=>{const p=tp(x,ys[j]);pts.push(p[0],p[1])});const closed=(+g(70)&1)===1;if(closed&&pts.length>=6){pts.push(pts[0],pts[1]);(out[layer]||(out[layer]={lines:[],closed:[]})).closed.push(pts.slice(0,-2))}if(pts.length>=4)add(layer,pts);break}
+    case'POLYLINE':{const closed=(+g(70)&1)===1;const pts=[];k++;while(k<ents.length&&ents[k].t==='VERTEX'){const v=ents[k];const f=c=>{const q=v.g.find(x=>x[0]===c);return q?+q[1]:0};const p=tp(f(10),f(20));pts.push(p[0],p[1]);k++}
+      if(closed&&pts.length>=6){(out[layer]||(out[layer]={lines:[],closed:[]})).closed.push(pts.slice());pts.push(pts[0],pts[1])}if(pts.length>=4)add(layer,pts);break}
+    case'ARC':case'CIRCLE':{const cx=+g(10),cy=+g(20),r=+g(40);let a0=e.t==='ARC'?+g(50):0,a1=e.t==='ARC'?+g(51):360;if(a1<a0)a1+=360;const N=Math.max(8,Math.ceil((a1-a0)/10));const pts=[];for(let j=0;j<=N;j++){const a=(a0+(a1-a0)*j/N)*Math.PI/180;const p=tp(cx+r*Math.cos(a),cy+r*Math.sin(a));pts.push(p[0],p[1])}add(layer,pts);break}
+    case'ELLIPSE':{const cx=+g(10),cy=+g(20),mx=+g(11),my=+g(21),ra=+g(40);let p0=+(g(41)??0),p1=+(g(42)??Math.PI*2);if(p1<p0)p1+=Math.PI*2;const N=24,pts=[];for(let j=0;j<=N;j++){const t=p0+(p1-p0)*j/N;const x=cx+mx*Math.cos(t)-my*ra*Math.sin(t),y=cy+my*Math.cos(t)+mx*ra*Math.sin(t);const p=tp(x,y);pts.push(p[0],p[1])}add(layer,pts);break}
+    case'SPLINE':{const xs=all(10),ys=all(20);const pts=[];xs.forEach((x,j)=>{const p=tp(x,ys[j]);pts.push(p[0],p[1])});if(pts.length>=4)add(layer,pts);break}
+    case'TEXT':case'MTEXT':{let t=(g(3)||'')+(g(1)||'');t=t.replace(/\\U\+([0-9A-Fa-f]{4})/g,(m,h)=>String.fromCharCode(parseInt(h,16))).replace(/\\P/g,' ').replace(/\\[A-Za-z][^;]*;/g,'').replace(/[{}]/g,'').trim();if(t){const p=tp(+g(10),+g(20));texts.push({x:p[0],y:p[1],t,layer})}break}
+    case'INSERT':{if(depth>4)break;const b=D.blocks[g(2)];if(!b)break;const ix=+g(10)||0,iy=+g(20)||0,sx=+(g(41)??1)||1,sy=+(g(42)??1)||1,rot=(+(g(50)??0))*Math.PI/180;const c=Math.cos(rot),s=Math.sin(rot);
+      walk(b.ents,(x,y)=>{const X=(x-b.bx)*sx,Y=(y-b.by)*sy;return T(ix+X*c-Y*s,iy+X*s+Y*c)},depth+1,layer);break}
+    }}catch(err){}}};
+  walk(D.ents,(x,y)=>[x,y],0,null);return{layers:out,texts}}
+const UNITS={mm:0.1,cm:1,m:100,in:2.54};
+async function importDXF(file){let buf=await file.arrayBuffer();let text=new TextDecoder('utf-8').decode(buf);if((text.match(/�/g)||[]).length>3){try{text=new TextDecoder('windows-1256').decode(buf)}catch(e){}}
+  let D;try{D=parseDXF(text)}catch(e){toast('تعذر قراءة الملف. هل هو DXF؟');return}
+  const geo=dxfGeometry(D);const names=Object.keys(geo.layers);if(!names.length){toast('لم أجد خطوطاً في الملف');return}
+  let x0=1e18,x1=-1e18;names.forEach(n=>geo.layers[n].lines.forEach(l=>{for(let i=0;i<l.length;i+=2){x0=Math.min(x0,l[i]);x1=Math.max(x1,l[i])}}));const span=x1-x0;
+  let unit={4:'mm',5:'cm',6:'m',1:'in'}[D.ins]||(span>8000?'mm':span<200?'m':'cm');
+  const skip=/dim|text|anno|hatch|patt|title|ttlb|ttl|note|grid|axis|defpoints|frame|sect|levl|اب?عاد|نص/i;
+  const roomy=/room|area|space|bndy|bound|zone|غرف|مساح/i;
+  const cnt=n=>geo.layers[n].lines.length;
+  const html=`<h2 style="margin-top:0">استيراد ${esc(file.name)}</h2>
+   <label class="f">وحدة الرسم<select id="du">${Object.entries({mm:'مليمتر',cm:'سنتيمتر',m:'متر',in:'إنش'}).map(([k,v])=>`<option value="${k}" ${k===unit?'selected':''}>${v}</option>`).join('')}</select></label>
+   <p class="mut">عرض الرسم ${Math.round(span)} وحدة. إذا كانت الشقة بعرض 15 م مثلاً فالوحدة الصحيحة تعطي 1500 سم.</p>
+   <label class="f">اسم المشروع<input type="text" id="dn2" value="${esc(file.name.replace(/\.dxf$/i,''))}"></label>
+   <h3>الطبقات الظاهرة</h3><div>${names.map(n=>`<label class="lay"><input type="checkbox" data-l="${esc(n)}" ${skip.test(n)?'':'checked'} style="width:22px;height:22px"><span style="flex:1">${esc(n)}</span><span class="mut">${cnt(n)}</span></label>`).join('')}</div>
+   <h3>حدود الغرف (اختياري)</h3><label class="f">طبقة فيها خطوط مغلقة تمثل الغرف<select id="dr"><option value="">لا يوجد، سأرسم الغرف بنفسي</option>${names.filter(n=>geo.layers[n].closed.length).map(n=>`<option value="${esc(n)}" ${roomy.test(n)?'selected':''}>${esc(n)} (${geo.layers[n].closed.length})</option>`).join('')}</select></label>
+   <div class="row" style="margin-top:12px"><button class="pri" id="dy">استيراد</button><button id="dn">إلغاء</button></div>`;
+  const r=await modal(html,d=>{$('#dy').onclick=()=>d({unit:$('#du').value,name:$('#dn2').value,on:[...dlg.querySelectorAll('[data-l]')].filter(c=>c.checked).map(c=>c.dataset.l),rooms:$('#dr').value});$('#dn').onclick=()=>d(null)});
+  if(!r)return;const k=UNITS[r.unit];const pal=['#2b3035','#2f9fd6','#7a8590','#8e6bbf','#c0782a','#3a9a5b','#b04a6a','#5a6f8f'];
+  const p=newProject(r.name||'مخطط');const sc=l=>l.map(v=>r1(v*k));
+  p.bg={kind:'dxf',layers:names.map((n,j)=>({name:n,color:/wall|جدار/i.test(n)?'#2b3035':pal[j%pal.length],on:r.on.includes(n),lines:geo.layers[n].lines.map(sc)})),texts:geo.texts.map(t=>({x:r1(t.x*k),y:r1(t.y*k),t:t.t}))};
+  if(r.rooms){geo.layers[r.rooms].closed.forEach((l,j)=>{const poly=[];for(let i=0;i<l.length;i+=2)poly.push([r1(l[i]*k),r1(l[i+1]*k)]);if(poly.length<3||Math.abs(area(poly))<5000)return;const np=normPoly(poly);p.rooms.push({id:uid('r'),name:textIn(np,p.bg.texts)||('غرفة '+(p.rooms.length+1)),poly:np})})}
+  P=p;prepBg();undoStack=[];await saveNow();editMode=!p.rooms.length;go('plan');fitView();toast(p.rooms.length?`استوردت ${p.rooms.length} غرفة`:'ارسم الغرف بلمس زواياها')}
+function inPoly(pt,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function textIn(poly,texts){const t=(texts||[]).filter(t=>inPoly([t.x,t.y],poly)&&!/^[\d.,\s]+(m²|m2|م²)?$/.test(t.t));return t.length?t[0].t.slice(0,40):''}
+async function importImage(file){let blob;try{blob=await shrink(file,2600,0.8)}catch(e){toast('تعذر قراءة الصورة');return}const bmp=await createImageBitmap(blob);const name=await askText('اسم المشروع',file.name.replace(/\.[^.]+$/,''));if(name==null)return;
+  const p=newProject(name||'مخطط');const pid=uid('p');await putPhoto(pid,blob);const s=1000/bmp.width;p.bg={kind:'img',layers:[],texts:[],img:{pid,w:bmp.width,h:bmp.height,s,ox:0,oy:bmp.height*s,cal:false}};
+  P=p;prepBg();undoStack=[];await saveNow();editMode=true;tool='calib';go('plan');fitView();toast('عايِر المقياس: المس طرفي بُعد معروف في الصورة')}
+
+/* ================= viewer (pan / zoom / tap) ================= */
+let VB=null;let editMode=false,tool='select',sel=null,selV=null,selW=null,selO=null,draft=[],calPts=[],measPts=[],showReal=true,showPlan=true,showDims=false,undoStack=[],redoStack=[],hover=null,ortho=true;
+const GRID=5;
+function contentExt(){let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;const add=([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)};P.rooms.forEach(r=>r.poly.forEach(add));(P.walls||[]).forEach(w=>{add(w.a);add(w.b)});return x0<x1?[x0,y0,x1,y1]:BG.ext}
+function fitView(){const e=view.name==='cmp'||P.rooms.length+(P.walls||[]).length>1?contentExt():BG.ext,svg=$('#cv svg');const w=Math.max(100,e[2]-e[0]),h=Math.max(100,e[3]-e[1]);const m=Math.max(w,h)*0.06+20;const box=svg?svg.getBoundingClientRect():{width:360,height:500};const ar=box.width/Math.max(1,box.height);let W=w+2*m,H=h+2*m;if(W/H<ar)W=H*ar;else H=W/ar;VB=[(e[0]+e[2])/2-W/2,-(e[1]+e[3])/2-H/2,W,H];applyVB()}
+function applyVB(){const s=$('#cv svg');if(s&&VB){s.setAttribute('viewBox',VB.join(' '));drawFg()}}
+const wpp=()=>{const s=$('#cv svg');return s&&VB?VB[2]/Math.max(1,s.clientWidth):1};
+function toWorld(e){const s=$('#cv svg');const r=s.getBoundingClientRect();return[VB[0]+(e.clientX-r.left)/r.width*VB[2],-(VB[1]+(e.clientY-r.top)/r.height*VB[3])]}
+function attachViewer(h){const svg=$('#cv svg');const pts=new Map();let st=null,pin=null,drag=null,moved=false,pinched=false;
+  svg.onpointerdown=e=>{if(e.button===2)return;svg.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pts.size===1){st={x:e.clientX,y:e.clientY,vb:VB.slice()};moved=false;pinched=false;drag=h.down&&e.button!==1?h.down(toWorld(e)):null}
+    else if(pts.size===2){drag=null;pinched=true;const[a,b]=[...pts.values()];pin={d:Math.hypot(a[0]-b[0],a[1]-b[1]),vb:VB.slice(),c:[(a[0]+b[0])/2,(a[1]+b[1])/2]}}};
+  svg.onpointermove=e=>{const r=svg.getBoundingClientRect();if(!pts.has(e.pointerId)){if(h.hover&&e.pointerType==='mouse')h.hover(toWorld(e));return}pts.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pts.size>=2&&pin){const[a,b]=[...pts.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);const k=Math.min(20,Math.max(.05,pin.d/Math.max(1,d)));const c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+      const wx=pin.vb[0]+(pin.c[0]-r.left)/r.width*pin.vb[2],wy=pin.vb[1]+(pin.c[1]-r.top)/r.height*pin.vb[3];const W=pin.vb[2]*k,H=pin.vb[3]*k;VB=[wx-(c[0]-r.left)/r.width*W,wy-(c[1]-r.top)/r.height*H,W,H];applyVB();return}
+    if(!st)return;if(Math.hypot(e.clientX-st.x,e.clientY-st.y)>7)moved=true;if(!moved)return;
+    if(drag){h.move(toWorld(e),drag);return}
+    VB=[st.vb[0]-(e.clientX-st.x)/r.width*st.vb[2],st.vb[1]-(e.clientY-st.y)/r.height*st.vb[3],st.vb[2],st.vb[3]];applyVB()};
+  const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pts.size===1){const[a]=[...pts.values()];st={x:a[0],y:a[1],vb:VB.slice()};pin=null;moved=true;return}if(pts.size)return;
+    if(drag){if(moved)h.up&&h.up(drag);else h.tap(toWorld(e))}else if(!moved&&!pinched)h.tap(toWorld(e));drag=null;st=null;pin=null};
+  svg.onpointerup=up;svg.onpointercancel=up;svg.onpointerleave=()=>{if(hover&&!pts.size){hover=null;drawFg()}};
+  svg.oncontextmenu=e=>e.preventDefault();
+  svg.onwheel=e=>{e.preventDefault();const r=svg.getBoundingClientRect();const k=e.deltaY>0?1.15:1/1.15;const wx=VB[0]+(e.clientX-r.left)/r.width*VB[2],wy=VB[1]+(e.clientY-r.top)/r.height*VB[3];VB=[wx-(wx-VB[0])*k,wy-(wy-VB[1])*k,VB[2]*k,VB[3]*k];applyVB()}}
+function zoomBy(k){const cx=VB[0]+VB[2]/2,cy=VB[1]+VB[3]/2;VB=[cx-VB[2]*k/2,cy-VB[3]*k/2,VB[2]*k,VB[3]*k];applyVB()}
+function drawBg(){const g=$('#bg');if(!g)return;let s='';const b=P.bg;const op=view.name==='cmp'?.35:.9;
+  if(b.img&&BG.imgUrl){const i=b.img;s+=`<image href="${BG.imgUrl}" x="${i.ox}" y="${-i.oy}" width="${i.w*i.s}" height="${i.h*i.s}" opacity="${view.name==='cmp'?.35:.85}" preserveAspectRatio="none"/>`}
+  BG.d.forEach(([c,d])=>{s+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="1.2" vector-effect="non-scaling-stroke" opacity="${op}"/>`});g.innerHTML=s}
+
+/* ---------- geometry for walls and openings ---------- */
+const FILL={none:'transparent',part:'var(--acc)',ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)'};
+const centroid=poly=>{let x=0,y=0;poly.forEach(p=>{x+=p[0];y+=p[1]});return[x/poly.length,y/poly.length]};
+function segInfo(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1;const t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L2;const tc=Math.max(0,Math.min(1,t));const q=[a[0]+dx*tc,a[1]+dy*tc];return{d:dist(p,q),t,tc,L:Math.sqrt(L2),q}}
+function wallPoly(w){const L=dist(w.a,w.b)||1;const nx=-(w.b[1]-w.a[1])/L*w.t/2,ny=(w.b[0]-w.a[0])/L*w.t/2;return[[w.a[0]+nx,w.a[1]+ny],[w.b[0]+nx,w.b[1]+ny],[w.b[0]-nx,w.b[1]-ny],[w.a[0]-nx,w.a[1]-ny]]}
+const WT=()=>num(P.set.wallT)||15;
+function hostSeg(o){if(o.wid){const w=(P.walls||[]).find(x=>x.id===o.wid);return w?{a:w.a,b:w.b,t:w.t}:null}const r=RB(o.rid);if(!r)return null;const n=r.poly.length;const a=r.poly[o.edge%n],b=r.poly[(o.edge+1)%n];const L=dist(a,b)||1;const t=WT();const ox=-(b[1]-a[1])/L*t/2,oy=(b[0]-a[0])/L*t/2;return{a:[a[0]+ox,a[1]+oy],b:[b[0]+ox,b[1]+oy],t}}
+function opGeom(o){const h=hostSeg(o);if(!h)return null;const L=dist(h.a,h.b)||1;const ux=(h.b[0]-h.a[0])/L,uy=(h.b[1]-h.a[1])/L;return{h,L,ux,uy,nx:-uy,ny:ux,P1:[h.a[0]+ux*o.at,h.a[1]+uy*o.at],P2:[h.a[0]+ux*(o.at+o.w),h.a[1]+uy*(o.at+o.w)],t:h.t}}
+const S=p=>p[0].toFixed(1)+','+(-p[1]).toFixed(1);
+function opSvg(o,u,isSel){const g=opGeom(o);if(!g)return'';const{P1,P2,nx,ny,ux,uy,t}=g;const ht=t/2+1;const q=(p,k)=>[p[0]+nx*k,p[1]+ny*k];
+  let s=`<polygon points="${[q(P1,ht),q(P2,ht),q(P2,-ht),q(P1,-ht)].map(S).join(' ')}" fill="var(--bg)" stroke="none"/>`;const col=isSel?'var(--bad)':o.kind==='door'?'#7a4fb5':'#2f9fd6';const sw=u*(isSel?3:2);
+  s+=`<polyline points="${[q(P1,t/2),q(P1,-t/2)].map(S).join(' ')}" stroke="var(--wall)" stroke-width="${u*2}" fill="none"/><polyline points="${[q(P2,t/2),q(P2,-t/2)].map(S).join(' ')}" stroke="var(--wall)" stroke-width="${u*2}" fill="none"/>`;
+  if(o.kind==='win'){s+=`<polygon points="${[q(P1,t/2),q(P2,t/2),q(P2,-t/2),q(P1,-t/2)].map(S).join(' ')}" fill="none" stroke="${col}" stroke-width="${sw}"/><polyline points="${[q(P1,t/6),q(P2,t/6)].map(S).join(' ')}" stroke="${col}" stroke-width="${sw}" fill="none"/><polyline points="${[q(P1,-t/6),q(P2,-t/6)].map(S).join(' ')}" stroke="${col}" stroke-width="${sw}" fill="none"/>`}
+  else{const side=o.side||1;const hinge=o.flip?P2:P1,other=o.flip?P1:P2;const dir=o.flip?-1:1;const hf=q(hinge,side*t/2);const of=q(other,side*t/2);const leaf=[hf[0]+nx*side*o.w,hf[1]+ny*side*o.w];
+    const arc=[];for(let i=0;i<=12;i++){const th=i/12*Math.PI/2;arc.push([hf[0]+o.w*(Math.cos(th)*nx*side+Math.sin(th)*ux*dir),hf[1]+o.w*(Math.cos(th)*ny*side+Math.sin(th)*uy*dir)])}
+    s+=`<polyline points="${[hf,leaf].map(S).join(' ')}" stroke="${col}" stroke-width="${sw*1.3}" fill="none"/><polyline points="${arc.map(S).join(' ')}" stroke="${col}" stroke-width="${sw*.7}" fill="none" stroke-dasharray="${u*4} ${u*3}"/>`}
+  if(showDims||isSel){const m=[(P1[0]+P2[0])/2,(P1[1]+P2[1])/2];const lp=q(m,-(t/2+u*14));s+=`<text x="${lp[0]}" y="${-lp[1]}" text-anchor="middle" dominant-baseline="middle" font-size="${u*11}" fill="${col}" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}">${o.w}</text>`}
+  return s}
+function dimLabel(a,b,u,col,off){const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];const L=dist(a,b)||1;const nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L;const p=[m[0]+nx*off,m[1]+ny*off];return`<text x="${p[0]}" y="${-p[1]}" text-anchor="middle" dominant-baseline="middle" font-size="${u*11}" fill="${col}" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" direction="ltr">${Math.round(L)}</text>`}
+function drawFg(){const g=$('#fg');if(!g||!P)return;const u=wpp();let s='';const fs=u*13;const walls=P.walls||[],ops=P.openings||[];
+  const label=(r,extra)=>{const c=centroid(r.poly);const xs=r.poly.map(p=>p[0]);const wpx=(Math.max(...xs)-Math.min(...xs))/u;const f=wpx>r.name.length*8?fs:wpx>r.name.length*5?fs*.7:0;if(!f)return'';return`<text x="${c[0]}" y="${-c[1]}" text-anchor="middle" font-size="${f}" font-weight="700" fill="var(--ink)" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" style="pointer-events:none">${esc(r.name)}</text>`+(extra?extra(c,f):'')};
+  const wallsSvg=op=>walls.map(w=>`<polygon points="${wallPoly(w).map(S).join(' ')}" fill="var(--wall)" opacity="${op}" stroke="${selW===w.id?'var(--bad)':'none'}" stroke-width="${u*3}"/>`).join('')+ops.map(o=>opSvg(o,u,selO===o.id)).join('');
+  if(view.name==='cmp'){s+=wallsSvg(.35);P.rooms.forEach(r=>{const pts=r.poly.map(S).join(' ');if(showPlan)s+=`<polygon points="${pts}" fill="none" stroke="var(--ink)" stroke-width="${u*2}" stroke-dasharray="${u*6} ${u*4}"/>`;
+      const ab=showReal&&asBuilt(r.id);if(ab){s+=`<polyline points="${ab.pts.concat([ab.pts[0]]).map(S).join(' ')}" fill="color-mix(in srgb,var(--real) 12%,transparent)" stroke="var(--real)" stroke-width="${u*2.5}"/>`;if(ab.gap>1)s+=`<circle cx="${ab.pts[0][0]}" cy="${-ab.pts[0][1]}" r="${u*7}" fill="none" stroke="var(--bad)" stroke-width="${u*2}"/>`}
+      s+=label(r,(c,f)=>{if(!ab)return'';const d=ab.area-Math.abs(area(r.poly))/1e4;return`<text x="${c[0]}" y="${-c[1]+f*1.3}" text-anchor="middle" font-size="${f*.85}" fill="${Math.abs(d)<0.1?'var(--ok)':Math.abs(d)<0.3?'var(--warn)':'var(--bad)'}" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" direction="ltr">${d>=0?'+':''}${d.toFixed(2)} م²</text>`})});g.innerHTML=s;return}
+  P.rooms.forEach(r=>{const st=roomStatus(r.id),isSel=sel===r.id;s+=`<polygon points="${r.poly.map(S).join(' ')}" fill="${isSel?'var(--real)':FILL[st]}" fill-opacity="${isSel?.18:st==='none'?.04:.25}" stroke="${isSel?'var(--real)':'var(--acc)'}" stroke-width="${u*(isSel?3:2)}"/>`});
+  s+=wallsSvg(1);
+  P.rooms.forEach(r=>{s+=label(r);const isSel=sel===r.id;const n=r.poly.length;
+    if(showDims&&!isSel)r.poly.forEach((p,i)=>{s+=dimLabel(p,r.poly[(i+1)%n],u,'var(--mut)',u*12)});
+    if(isSel&&editMode){r.poly.forEach((p,i)=>{const q=r.poly[(i+1)%n];const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;s+=`<text x="${mx}" y="${-my}" text-anchor="middle" dominant-baseline="middle" font-size="${fs*.8}" fill="var(--real)" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" direction="ltr">ج${i+1} ${Math.round(dist(p,q))}</text><circle cx="${mx}" cy="${-my-fs*1.1}" r="${u*7}" fill="var(--bg)" stroke="var(--real)" stroke-width="${u*1.5}"/><text x="${mx}" y="${-my-fs*1.1}" text-anchor="middle" dominant-baseline="central" font-size="${u*12}" fill="var(--real)">+</text>`});
+      r.poly.forEach((p,i)=>{s+=`<circle cx="${p[0]}" cy="${-p[1]}" r="${u*(selV===i?13:10)}" fill="${selV===i?'var(--bad)':'var(--real)'}" stroke="var(--bg)" stroke-width="${u*2}"/>`})}});
+  walls.forEach(w=>{if(showDims||selW===w.id)s+=dimLabel(w.a,w.b,u,selW===w.id?'var(--bad)':'var(--mut)',w.t/2+u*12);if(selW===w.id&&editMode)[w.a,w.b].forEach(p=>s+=`<circle cx="${p[0]}" cy="${-p[1]}" r="${u*10}" fill="var(--bad)" stroke="var(--bg)" stroke-width="${u*2}"/>`)});
+  const last=draft[draft.length-1];
+  if((tool==='poly'||tool==='wall'||tool==='measure')&&last&&hover)s+=`<polyline points="${[last,hover].map(S).join(' ')}" stroke="var(--real)" stroke-width="${u*(tool==='wall'?WT()/u:2)}" stroke-opacity="${tool==='wall'?.35:1}" fill="none"/>`+dimLabel(last,hover,u,'var(--real)',u*16);
+  if(tool==='rect'&&last&&hover){const a=last,b=hover;s+=`<polygon points="${[a,[b[0],a[1]],b,[a[0],b[1]]].map(S).join(' ')}" fill="var(--real)" fill-opacity=".1" stroke="var(--real)" stroke-width="${u*2}"/>`+dimLabel(a,[b[0],a[1]],u,'var(--real)',u*14)+dimLabel([b[0],a[1]],b,u,'var(--real)',u*14)}
+  if(tool==='poly'&&draft.length){s+=`<polyline points="${draft.map(S).join(' ')}" fill="none" stroke="var(--real)" stroke-width="${u*3}"/>`;draft.forEach((p,i)=>s+=`<circle cx="${p[0]}" cy="${-p[1]}" r="${u*(i?7:11)}" fill="${i?'var(--real)':'var(--acc)'}"/>`)}
+  if((tool==='wall'||tool==='rect'||tool==='measure')&&last)s+=`<circle cx="${last[0]}" cy="${-last[1]}" r="${u*9}" fill="var(--acc)"/>`;
+  if(tool==='measure'&&measPts.length===2)s+=`<polyline points="${measPts.map(S).join(' ')}" stroke="var(--bad)" stroke-width="${u*2.5}" fill="none"/>`+dimLabel(measPts[0],measPts[1],u,'var(--bad)',u*16);
+  if(tool==='calib')calPts.forEach(p=>s+=`<circle cx="${p[0]}" cy="${-p[1]}" r="${u*9}" fill="var(--bad)"/>`);
+  if(hover)s+=`<circle cx="${hover[0]}" cy="${-hover[1]}" r="${u*(hover.snap?12:6)}" fill="none" stroke="${hover.snap?'var(--bad)':'var(--real)'}" stroke-width="${u*2}"/>`;
+  g.innerHTML=s}
+function pickRoom(pt){const rs=P.rooms.filter(r=>inPoly(pt,r.poly));rs.sort((a,b)=>Math.abs(area(a.poly))-Math.abs(area(b.poly)));return rs[0]||null}
+function pickWall(pt,tol){let best=null,bd=1e18;(P.walls||[]).forEach(w=>{const i=segInfo(pt,w.a,w.b);const d=i.d-w.t/2;if(d<tol&&d<bd){bd=d;best=w}});return best}
+function pickOpening(pt,tol){let best=null,bd=tol;(P.openings||[]).forEach(o=>{const g=opGeom(o);if(!g)return;const i=segInfo(pt,g.P1,g.P2);const d=i.d-g.t/2;if(d<bd){bd=d;best=o}});return best}
+function pickEdge(pt,tol){let best=null,bd=tol;P.rooms.forEach(r=>{const n=r.poly.length;for(let i=0;i<n;i++){const s=segInfo(pt,r.poly[i],r.poly[(i+1)%n]);if(s.d<bd){bd=s.d;best={r,i,s}}}});return best}
+
+/* ================= plan screen ================= */
+function snapshot(){return JSON.stringify({rooms:P.rooms,walls:P.walls||[],openings:P.openings||[],img:P.bg.img||null,hidden:(P.bg.layers||[]).map(l=>l.hidden||[])})}
+function restore(s){const o=JSON.parse(s);P.rooms=o.rooms;P.walls=o.walls;P.openings=o.openings;if(o.img)P.bg.img=o.img;(P.bg.layers||[]).forEach((l,i)=>l.hidden=o.hidden[i]||[]);if(sel&&!RB(sel))sel=null;if(selW&&!P.walls.find(w=>w.id===selW))selW=null;if(selO&&!P.openings.find(x=>x.id===selO))selO=null;selV=null;prepBg();save();planView(true)}
+function pushUndo(){undoStack.push(snapshot());redoStack=[];if(undoStack.length>80)undoStack.shift()}
+function undo(){const s=undoStack.pop();if(!s){toast('لا شيء للتراجع');return}redoStack.push(snapshot());restore(s)}
+function redo(){const s=redoStack.pop();if(!s){toast('لا شيء للإعادة');return}undoStack.push(snapshot());restore(s)}
+function snapTol(){return wpp()*16}
+function snapAll(pt,tol,skipRoom,skipWall){let p=snapPt(pt,tol,skipRoom);let bd=p?dist(pt,p):tol;(P.walls||[]).forEach(w=>{if(w===skipWall)return;[w.a,w.b,...wallPoly(w)].forEach(q=>{const d=dist(pt,q);if(d<bd){bd=d;p=q.slice()}})});return p}
+function place(pt,prev){let p=snapAll(pt,snapTol());if(p){p=[r1(p[0]),r1(p[1])];p.snap=true;return p}p=pt.slice();if(prev&&ortho){const dx=Math.abs(p[0]-prev[0]),dy=Math.abs(p[1]-prev[1]);if(dx>dy)p[1]=prev[1];else p[0]=prev[0]}
+  const g=v=>Math.round(v/GRID)*GRID;return[prev&&ortho&&p[1]===prev[1]?g(p[0]):g(p[0]),prev&&ortho&&p[0]===prev[0]?g(p[1]):g(p[1])].map((v,i)=>prev&&ortho&&(i===1?p[1]===prev[1]:p[0]===prev[0])?r1(p[i]):v)}
+const TOOLS=[['select','تحديد وتحريك','V'],['wall','جدار','W'],['rect','غرفة مستطيلة','R'],['poly','غرفة بالنقاط','P'],['door','باب','D'],['win','نافذة','N'],['erase','حذف','E'],['measure','قياس مسافة','M']];
+function toolTip(){const wt=WT();switch(tool){
+  case'wall':return`<div class="tip">المس بداية الجدار ثم نهايته، وتابع لرسم جدران متصلة. "إنهاء" يوقف السلسلة.</div><div class="row"><label class="f">السماكة (سم)<input type="number" id="wt" class="w5" inputmode="decimal" value="${wt}"></label><label class="f">الطول (اختياري)<input type="number" id="wl" class="w7" inputmode="decimal" placeholder="بالسحب"></label><button id="wfin" ${draft.length?'':'disabled'}>إنهاء</button></div>`;
+  case'poly':return`<div class="tip">المس زوايا الغرفة بالترتيب. المس النقطة الأولى أو "إنهاء" لإغلاقها.</div><div class="row"><button class="pri" id="pfin" ${draft.length<3?'disabled':''}>إنهاء الغرفة (${draft.length} نقاط)</button><button id="pback" ${draft.length?'':'disabled'}>حذف آخر نقطة</button><button id="pcan">إلغاء</button></div>`;
+  case'rect':return`<div class="tip">المس زاويتين متقابلتين. أو اكتب الأبعاد ثم المس مكان الزاوية العليا اليسرى.</div><div class="row"><label class="f">العرض (سم)<input type="number" id="rw" class="w7" inputmode="decimal"></label><label class="f">العمق (سم)<input type="number" id="rh" class="w7" inputmode="decimal"></label></div>`;
+  case'door':case'win':return`<div class="tip">المس الجدار (أو حد الغرفة) في مكان ${tool==='door'?'الباب':'النافذة'}.</div><div class="row"><label class="f">العرض (سم)<input type="number" id="ow" class="w7" inputmode="decimal" value="${tool==='door'?(P.set.doorW||90):(P.set.winW||120)}"></label></div>`;
+  case'erase':return'<div class="tip">المس جداراً أو باباً أو نافذة أو أي خط من المخطط المستورد لحذفه. "تراجع" يعيده.</div>';
+  case'measure':return'<div class="tip">المس نقطتين لقياس المسافة بينهما على المخطط.</div>';
+  case'calib':return'<div class="tip">المس طرفي خط معروف الطول في الصورة، ثم اكتب طوله الحقيقي.</div>';
+  default:return'<p class="mut">المس غرفة أو جداراً أو باباً لتحديده. اسحب النقاط لتعديلها، أو اسحب داخل الغرفة لتحريكها. على الكمبيوتر: Ctrl+Z تراجع، Delete حذف، Esc إلغاء.</p>'}}
+function planView(keep){const firstTime=!VB||!keep;
+  const toolsHtml=editMode?`<div class="tools">${TOOLS.concat(P.bg.img?[['calib','معايرة المقياس','']]:[]).map(([k,l,key])=>`<button data-t="${k}" class="${tool===k?'on':''}" title="${key}">${l}</button>`).join('')}
+     <button id="und" title="Ctrl+Z">↶ تراجع</button><button id="red" title="Ctrl+Y">↷ إعادة</button><label class="chk"><input type="checkbox" id="orth" ${ortho?'checked':''}>استقامة</label></div>${toolTip()}`:'';
+  main.innerHTML=`${storageOK?'':'<div class="banner">التخزين على الهاتف غير متاح هنا. صدّر نسخة احتياطية بعد كل غرفة.</div>'}
+   ${P.bg.img&&!P.bg.img.cal?'<div class="banner">الصورة غير معايرة بعد. اضغط "تحرير المخطط" ثم "معايرة المقياس" قبل الرسم.</div>':''}
+   <div class="row" style="justify-content:space-between"><div class="row"><button id="mview" class="${editMode?'':'on'}">قياس</button><button id="medit" class="${editMode?'on':''}">تحرير المخطط</button></div><div class="row"><label class="chk"><input type="checkbox" id="dims" ${showDims?'checked':''}>الأطوال</label><button id="zi" aria-label="تكبير">+</button><button id="zo" aria-label="تصغير">−</button><button id="zf" title="F">ملء</button></div></div>
+   ${toolsHtml}
+   <div class="split"><div><div class="cv" id="cv"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="المخطط"><g id="bg"></g><g id="fg"></g></svg></div></div>
+   <div class="side"><div id="selp"></div>
+   ${editMode&&!sel&&!selW&&!selO?`<p class="mut">${P.rooms.length} غرفة · ${(P.walls||[]).length} جدار · ${(P.openings||[]).length} فتحة</p>`:''}
+   ${editMode?'':`<p class="tip">${P.rooms.length?'المس أي غرفة لتبدأ قياسها.':'لا توجد غرف بعد. اضغط "تحرير المخطط" وارسم الغرف.'}</p>
+   <h3>الغرف</h3><div class="list">${P.rooms.map(r=>{const st=roomStatus(r.id),n=r.poly.length,d=measured(r.id);return`<button class="ritem" data-room="${r.id}"><span>${esc(r.name)}</span><span class="badge b-${st==='part'||st==='none'?'none':st}">${d} / ${n}</span></button>`}).join('')}</div>`}</div></div>`;
+  if(firstTime)fitView();else applyVB();drawBg();bindPlan();selPanel()}
+function bindPlan(){
+  $('#mview').onclick=()=>{editMode=false;clearSel();draft=[];tool='select';planView(true)};$('#medit').onclick=()=>{editMode=true;planView(true)};
+  $('#zi').onclick=()=>zoomBy(1/1.4);$('#zo').onclick=()=>zoomBy(1.4);$('#zf').onclick=()=>fitView();$('#dims').onchange=e=>{showDims=e.target.checked;drawFg()};
+  main.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>openRoom(b.dataset.room));
+  main.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>setTool(b.dataset.t));
+  const o=$('#orth');if(o)o.onchange=()=>{ortho=o.checked};const u=$('#und');if(u)u.onclick=undo;const rd=$('#red');if(rd)rd.onclick=redo;
+  const pf=$('#pfin');if(pf)pf.onclick=finishPoly;const pb=$('#pback');if(pb)pb.onclick=()=>{draft.pop();planView(true)};const pc=$('#pcan');if(pc)pc.onclick=()=>{draft=[];planView(true)};
+  const wt=$('#wt');if(wt)wt.onchange=()=>{const v=num(wt.value);if(v>0){P.set.wallT=v;save()}};const wf=$('#wfin');if(wf)wf.onclick=()=>{draft=[];planView(true)};
+  const ow=$('#ow');if(ow)ow.onchange=()=>{const v=num(ow.value);if(v>0){if(tool==='door')P.set.doorW=v;else P.set.winW=v;save()}};
+  attachViewer({
+    hover:pt=>{if(!editMode||!['wall','poly','rect','measure','door','win'].includes(tool)){if(hover){hover=null;drawFg()}return}hover=place(pt,draft[draft.length-1]);drawFg()},
+    down:pt=>{if(!editMode||tool!=='select')return null;const u=wpp();
+      if(selO){const o=P.openings.find(x=>x.id===selO);const g=o&&opGeom(o);if(g&&segInfo(pt,g.P1,g.P2).d<g.t/2+u*16){pushUndo();return{k:'op',o,off:segInfo(pt,g.h.a,g.h.b).tc*g.L-o.at}}}
+      if(selW){const w=P.walls.find(x=>x.id===selW);if(w){for(const k of['a','b'])if(dist(pt,w[k])<u*22){pushUndo();return{k:'we',w,end:k}}if(segInfo(pt,w.a,w.b).d<w.t/2+u*10){pushUndo();return{k:'wall',w,start:pt,a:w.a.slice(),b:w.b.slice()}}}}
+      if(!sel)return null;const r=RB(sel);if(!r)return null;
+      for(let i=0;i<r.poly.length;i++)if(dist(pt,r.poly[i])<u*22){selV=i;pushUndo();return{k:'v',i}}
+      if(inPoly(pt,r.poly)){pushUndo();return{k:'room',start:pt,orig:r.poly.map(p=>p.slice())}}return null},
+    move:(pt,d)=>{if(d.k==='op'){const g=opGeom(d.o);const t=segInfo(pt,g.h.a,g.h.b).tc*g.L-d.off;d.o.at=r1(Math.max(0,Math.min(g.L-d.o.w,Math.round(t))));drawFg();return}
+      if(d.k==='we'){const other=d.end==='a'?d.w.b:d.w.a;let p=snapAll(pt,snapTol(),null,d.w);if(!p){p=pt.slice();if(ortho){if(Math.abs(p[0]-other[0])>Math.abs(p[1]-other[1]))p[1]=other[1];else p[0]=other[0]}p=[Math.round(p[0]/GRID)*GRID,Math.round(p[1]/GRID)*GRID]}else p.snap=true;d.w[d.end]=[r1(p[0]),r1(p[1])];hover=p;drawFg();return}
+      if(d.k==='wall'){const dx=Math.round((pt[0]-d.start[0])/GRID)*GRID,dy=Math.round((pt[1]-d.start[1])/GRID)*GRID;d.w.a=[d.a[0]+dx,d.a[1]+dy];d.w.b=[d.b[0]+dx,d.b[1]+dy];drawFg();return}
+      const r=RB(sel);if(d.k==='v'){let p=snapAll(pt,snapTol(),r);if(p)p.snap=true;else p=[Math.round(pt[0]/GRID)*GRID,Math.round(pt[1]/GRID)*GRID];hover=p;r.poly[d.i]=[r1(p[0]),r1(p[1])];drawFg()}
+      else{const dx=Math.round((pt[0]-d.start[0])/GRID)*GRID,dy=Math.round((pt[1]-d.start[1])/GRID)*GRID;r.poly=d.orig.map(p=>[r1(p[0]+dx),r1(p[1]+dy)]);drawFg()}},
+    up:d=>{hover=null;if(d.k==='v'||d.k==='room'){const r=RB(sel);if(r)r.poly=normKeep(r.poly)}save();drawFg();selPanel()},
+    tap:pt=>tapPlan(pt)})}
+function clearSel(){sel=null;selV=null;selW=null;selO=null}
+function setTool(t){tool=t;draft=[];calPts=[];measPts=[];hover=null;if(t!=='select')clearSel();if(!editMode)editMode=true;planView(true)}
+function normKeep(poly){return area(poly)>0?poly.slice().reverse():poly}
+function tapPlan(pt){
+  if(!editMode){const r=pickRoom(pt);if(r)openRoom(r.id);return}
+  const u=wpp();
+  if(tool==='poly'){if(draft.length>=3&&dist(pt,draft[0])<u*22){finishPoly();return}draft.push(place(pt,draft[draft.length-1]));planView(true);return}
+  if(tool==='wall'){let p=place(pt,draft[draft.length-1]);const L=num($('#wl')?.value);const a=draft[draft.length-1];
+    if(a&&L){const d=dist(a,p)||1;p=[r1(a[0]+(p[0]-a[0])/d*L),r1(a[1]+(p[1]-a[1])/d*L)];$('#wl').value=''}
+    if(a){if(dist(a,p)<2)return;pushUndo();(P.walls=P.walls||[]).push({id:uid('w'),a:[a[0],a[1]],b:[p[0],p[1]],t:WT()});save()}
+    draft=[p];planView(true);return}
+  if(tool==='rect'){const w=num($('#rw')?.value),h=num($('#rh')?.value);const p=place(pt);
+    if(w&&h){addRoom([[p[0],p[1]],[p[0]+w,p[1]],[p[0]+w,p[1]-h],[p[0],p[1]-h]]);return}
+    if(!draft.length){draft=[p];drawFg();return}const a=draft[0];draft=[];if(Math.abs(a[0]-p[0])<10||Math.abs(a[1]-p[1])<10){toast('المستطيل صغير جداً');drawFg();return}
+    addRoom([[a[0],a[1]],[p[0],a[1]],[p[0],p[1]],[a[0],p[1]]]);return}
+  if(tool==='door'||tool==='win'){const W=num($('#ow')?.value)||(tool==='door'?90:120);const w=pickWall(pt,u*14);let o=null;
+    if(w){const g=segInfo(pt,w.a,w.b);const L=dist(w.a,w.b);if(L<W+2){toast('الجدار أقصر من الفتحة');return}o={id:uid('o'),kind:tool,wid:w.id,w:W,at:r1(Math.max(0,Math.min(L-W,g.tc*L-W/2))),side:1,flip:false,h:tool==='door'?210:120,sill:tool==='door'?0:100}}
+    else{const e=pickEdge(pt,u*18);if(e){const L=e.s.L;if(L<W+2){toast('الجدار أقصر من الفتحة');return}o={id:uid('o'),kind:tool,rid:e.r.id,edge:e.i,w:W,at:r1(Math.max(0,Math.min(L-W,e.s.tc*L-W/2))),side:-1,flip:false,h:tool==='door'?210:120,sill:tool==='door'?0:100}}}
+    if(!o){toast('المس جداراً أو حد غرفة');return}pushUndo();(P.openings=P.openings||[]).push(o);selO=o.id;save();tool='select';planView(true);return}
+  if(tool==='erase'){const o=pickOpening(pt,u*12);if(o){pushUndo();P.openings=P.openings.filter(x=>x!==o);save();drawFg();toast('حُذفت الفتحة');return}
+    const w=pickWall(pt,u*10);if(w){pushUndo();P.walls=P.walls.filter(x=>x!==w);P.openings=(P.openings||[]).filter(x=>x.wid!==w.id);save();drawFg();toast('حُذف الجدار');return}
+    let best=null,bd=u*14;(P.bg.layers||[]).forEach(L=>{if(!L.on)return;L.lines.forEach((l,li)=>{if(L.hidden&&L.hidden.includes(li))return;for(let i=0;i+3<l.length;i+=2){const d=segInfo(pt,[l[i],l[i+1]],[l[i+2],l[i+3]]).d;if(d<bd){bd=d;best=[L,li]}}})});
+    if(best){pushUndo();(best[0].hidden=best[0].hidden||[]).push(best[1]);prepBg();drawBg();save();toast('حُذف الخط من المخطط');return}toast('لا شيء هنا للحذف');return}
+  if(tool==='measure'){const p=place(pt,draft[0]);if(!draft.length||measPts.length===2){draft=[p];measPts=[];drawFg();return}measPts=[draft[0],p];draft=[];drawFg();toast('المسافة '+Math.round(dist(measPts[0],measPts[1]))+' سم');return}
+  if(tool==='calib'){calPts.push(pt);drawFg();if(calPts.length===2)calibrate();return}
+  if(tool==='select'){
+    if(sel){const r=RB(sel);const n=r.poly.length,fs=u*13;for(let i=0;i<n;i++){const p=r.poly[i],q=r.poly[(i+1)%n];const m=[(p[0]+q[0])/2,(p[1]+q[1])/2+fs*1.1];if(dist(pt,m)<u*18){pushUndo();r.poly.splice(i+1,0,[r1((p[0]+q[0])/2),r1((p[1]+q[1])/2)]);shiftMeas(r.id,i+1);selV=i+1;save();drawFg();selPanel();return}}
+      for(let i=0;i<n;i++)if(dist(pt,r.poly[i])<u*22){selV=i;drawFg();selPanel();return}}
+    const o=pickOpening(pt,u*12);if(o){clearSel();selO=o.id;drawFg();selPanel();return}
+    const w=pickWall(pt,u*8);if(w){clearSel();selW=w.id;drawFg();selPanel();return}
+    const r=pickRoom(pt);clearSel();sel=r?r.id:null;drawFg();selPanel()}}
+function shiftMeas(rid,at){const m=P.meas[rid];if(!m)return;const nw={};Object.entries(m.walls).forEach(([i,w])=>{i=+i;nw[i>=at?i+1:i]=w});m.walls=nw;(P.openings||[]).forEach(o=>{if(o.rid===rid&&o.edge>=at)o.edge++})}
+async function addRoom(poly){pushUndo();const np=normPoly(poly.map(p=>[r1(p[0]),r1(p[1])]));const def=textIn(np,P.bg.texts)||('غرفة '+(P.rooms.length+1));const name=await askText('اسم الغرفة',def);const r={id:uid('r'),name:(name||def).trim()||def,poly:np};P.rooms.push(r);clearSel();sel=r.id;tool='select';draft=[];save();planView(true);toast('أُضيفت الغرفة. عدّل أطوالها من اللوحة إن لزم.')}
+function finishPoly(){if(draft.length<3)return;const d=draft;draft=[];if(Math.abs(area(d))<1000){toast('الغرفة صغيرة جداً');planView(true);return}addRoom(d)}
+async function calibrate(){const[a,b]=calPts;calPts=[];const px=dist(a,b);if(px<1){drawFg();return}const v=await askText('الطول الحقيقي لهذا الخط بالسنتيمتر','','number');const D=num(v);if(!D){drawFg();return}
+  pushUndo();const f=D/px;const i=P.bg.img;i.s*=f;i.ox*=f;i.oy*=f;i.cal=true;const sc=p=>[r1(p[0]*f),r1(p[1]*f)];P.rooms.forEach(r=>r.poly=r.poly.map(sc));(P.walls||[]).forEach(w=>{w.a=sc(w.a);w.b=sc(w.b)});prepBg();save();tool='select';planView();toast('تمت المعايرة')}
+function selPanel(){const box=$('#selp');if(!box)return;if(!editMode){box.innerHTML='';return}
+  if(selW){const w=(P.walls||[]).find(x=>x.id===selW);if(!w){box.innerHTML='';return}
+    box.innerHTML=`<div class="card"><h3 style="margin-top:0">جدار</h3><div class="grid"><label class="f">الطول (سم)<input type="number" inputmode="decimal" id="wlen" value="${r1(dist(w.a,w.b))}"></label><label class="f">السماكة (سم)<input type="number" inputmode="decimal" id="wth" value="${w.t}"></label></div>
+     <p class="mut">اسحب النقطتين الحمراوين لتعديل الطرفين، أو اسحب الجدار لتحريكه.</p>
+     <div class="row"><button id="wdoor">+ باب في الوسط</button><button id="wwin">+ نافذة في الوسط</button><button id="wsplit">تقسيم</button><button id="wdup">نسخ</button><button id="wdel" class="dng">حذف</button></div></div>`;
+    $('#wlen').onchange=e=>{const L=num(e.target.value);if(!L)return;pushUndo();const d=dist(w.a,w.b)||1;w.b=[r1(w.a[0]+(w.b[0]-w.a[0])/d*L),r1(w.a[1]+(w.b[1]-w.a[1])/d*L)];save();drawFg()};
+    $('#wth').onchange=e=>{const t=num(e.target.value);if(!t)return;pushUndo();w.t=t;P.set.wallT=t;save();drawFg()};
+    const addOp=k=>{const W=k==='door'?(P.set.doorW||90):(P.set.winW||120);const L=dist(w.a,w.b);if(L<W+2){toast('الجدار أقصر من الفتحة');return}pushUndo();const o={id:uid('o'),kind:k,wid:w.id,w:W,at:r1((L-W)/2),side:1,flip:false,h:k==='door'?210:120,sill:k==='door'?0:100};P.openings=P.openings||[];P.openings.push(o);clearSel();selO=o.id;save();drawFg();selPanel()};
+    $('#wdoor').onclick=()=>addOp('door');$('#wwin').onclick=()=>addOp('win');
+    $('#wsplit').onclick=()=>{pushUndo();const m=[r1((w.a[0]+w.b[0])/2),r1((w.a[1]+w.b[1])/2)];const w2={id:uid('w'),a:m,b:w.b,t:w.t};const L1=dist(w.a,m);(P.openings||[]).forEach(o=>{if(o.wid===w.id&&o.at>=L1){o.wid=w2.id;o.at=r1(o.at-L1)}});w.b=m.slice();P.walls.push(w2);save();drawFg();selPanel();toast('قُسم الجدار إلى جزأين')};
+    $('#wdup').onclick=()=>{pushUndo();const off=w.t*3;const L=dist(w.a,w.b)||1;const nx=-(w.b[1]-w.a[1])/L*off,ny=(w.b[0]-w.a[0])/L*off;const w2={id:uid('w'),a:[r1(w.a[0]+nx),r1(w.a[1]+ny)],b:[r1(w.b[0]+nx),r1(w.b[1]+ny)],t:w.t};P.walls.push(w2);clearSel();selW=w2.id;save();drawFg();selPanel()};
+    $('#wdel').onclick=()=>{pushUndo();P.walls=P.walls.filter(x=>x!==w);P.openings=(P.openings||[]).filter(x=>x.wid!==w.id);clearSel();save();planView(true)};return}
+  if(selO){const o=(P.openings||[]).find(x=>x.id===selO);if(!o){box.innerHTML='';return}const g=opGeom(o);
+    box.innerHTML=`<div class="card"><h3 style="margin-top:0">${o.kind==='door'?'باب':'نافذة'}</h3><div class="grid">
+     <label class="f">النوع<select id="ok"><option value="door" ${o.kind==='door'?'selected':''}>باب</option><option value="win" ${o.kind==='win'?'selected':''}>نافذة</option></select></label>
+     <label class="f">العرض<input type="number" inputmode="decimal" id="oww" value="${o.w}"></label><label class="f">البعد عن بداية الجدار<input type="number" inputmode="decimal" id="oat" value="${o.at}"></label>
+     <label class="f">الارتفاع<input type="number" inputmode="decimal" id="oh" value="${esc(o.h)}"></label>${o.kind==='win'?`<label class="f">الارتفاع عن الأرض<input type="number" inputmode="decimal" id="os" value="${esc(o.sill)}"></label>`:''}</div>
+     <p class="mut">طول الجدار ${g?Math.round(g.L):'?'} سم. اسحب الفتحة على الجدار لتحريكها.</p>
+     <div class="row">${o.kind==='door'?'<button id="oside">قلب جهة الفتح</button><button id="oflip">قلب المفصّلة</button>':''}<button id="odel" class="dng">حذف</button></div></div>`;
+    const upd=(k,v)=>{pushUndo();o[k]=v;save();drawFg();selPanel()};
+    $('#ok').onchange=e=>upd('kind',e.target.value);$('#oww').onchange=e=>{const v=num(e.target.value);if(v&&g&&o.at+v<=g.L+0.5)upd('w',v);else toast('الفتحة أطول من المسافة المتاحة')};
+    $('#oat').onchange=e=>{const v=num(e.target.value);if(v!=null&&g&&v>=0&&v+o.w<=g.L+0.5)upd('at',v);else toast('خارج حدود الجدار')};$('#oh').onchange=e=>upd('h',num(e.target.value));const os=$('#os');if(os)os.onchange=e=>upd('sill',num(e.target.value));
+    const sd=$('#oside');if(sd)sd.onclick=()=>upd('side',-(o.side||1));const fl=$('#oflip');if(fl)fl.onclick=()=>upd('flip',!o.flip);
+    $('#odel').onclick=()=>{pushUndo();P.openings=P.openings.filter(x=>x!==o);clearSel();save();planView(true)};return}
+  if(!sel||!RB(sel)){box.innerHTML='';return}const r=RB(sel),n=r.poly.length;
+  box.innerHTML=`<div class="card"><div class="row"><label class="f" style="flex:1">اسم الغرفة<input type="text" id="rn" value="${esc(r.name)}"></label></div>
+   <p class="mut">المساحة ${(Math.abs(area(r.poly))/1e4).toFixed(2)} م². غيّر طول أي جدار بالرقم، فتتحرك النقطة التالية على امتداده.</p>
+   <div class="grid">${r.poly.map((p,i)=>`<label class="f">ج${i+1} (سم)<input type="number" inputmode="decimal" data-len="${i}" value="${r1(dist(p,r.poly[(i+1)%n]))}"></label>`).join('')}</div>
+   <div class="row" style="margin-top:10px">${selV!=null&&n>3?`<button id="dv" class="dng">حذف النقطة ${selV+1}</button>`:''}<button id="rm">قياس الغرفة</button><button id="rwalls">جدران حولها</button><button id="rdup">نسخ</button><button id="rrot">تدوير 90°</button><button id="rd" class="dng">حذف الغرفة</button></div></div>`;
+  $('#rn').oninput=e=>{r.name=e.target.value;save();drawFg()};
+  box.querySelectorAll('[data-len]').forEach(inp=>inp.onchange=()=>{const L=num(inp.value);if(!L||L<=0)return;pushUndo();setLen(r,+inp.dataset.len,L);save();drawFg();selPanel()});
+  const dv=$('#dv');if(dv)dv.onclick=()=>{pushUndo();r.poly.splice(selV,1);const m=P.meas[r.id];if(m){const nw={};Object.entries(m.walls).forEach(([i,w])=>{i=+i;if(i===selV)return;nw[i>selV?i-1:i]=w});m.walls=nw}P.openings=(P.openings||[]).filter(o=>!(o.rid===r.id&&(o.edge===selV||o.edge===selV-1)));(P.openings||[]).forEach(o=>{if(o.rid===r.id&&o.edge>selV)o.edge--});selV=null;save();drawFg();selPanel()};
+  $('#rm').onclick=()=>openRoom(r.id);
+  $('#rwalls').onclick=()=>{pushUndo();const t=WT();P.walls=P.walls||[];for(let i=0;i<n;i++){const a=r.poly[i],b=r.poly[(i+1)%n];const L=dist(a,b)||1;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;const ox=-uy*t/2,oy=ux*t/2;
+      const A=[r1(a[0]+ox-ux*t/2),r1(a[1]+oy-uy*t/2)],B=[r1(b[0]+ox+ux*t/2),r1(b[1]+oy+uy*t/2)];if(P.walls.some(w=>(dist(w.a,A)<t&&dist(w.b,B)<t)||(dist(w.a,B)<t&&dist(w.b,A)<t)))continue;P.walls.push({id:uid('w'),a:A,b:B,t})}save();drawFg();toast('أُضيفت الجدران حول الغرفة')};
+  $('#rdup').onclick=()=>{pushUndo();const c={id:uid('r'),name:r.name+' (نسخة)',poly:r.poly.map(p=>[p[0]+100,p[1]-100])};P.rooms.push(c);sel=c.id;save();drawFg();selPanel()};
+  $('#rrot').onclick=()=>{pushUndo();const c=centroid(r.poly);r.poly=normPoly(r.poly.map(p=>[r1(c[0]+(p[1]-c[1])),r1(c[1]-(p[0]-c[0]))]));save();drawFg();selPanel()};
+  $('#rd').onclick=async()=>{if(!await ask(`حذف ${r.name}؟ ستحذف قياساتها أيضاً.`))return;pushUndo();P.rooms=P.rooms.filter(x=>x!==r);(projPhotos({meas:{x:P.meas[r.id]||{}}})).forEach(delPhoto);delete P.meas[r.id];P.openings=(P.openings||[]).filter(o=>o.rid!==r.id);clearSel();save();planView(true)}}
+function setLen(r,i,L){const n=r.poly.length,a=r.poly[i],b=r.poly[(i+1)%n];const cur=dist(a,b);if(cur<0.01)return;const ux=(b[0]-a[0])/cur,uy=(b[1]-a[1])/cur,d=L-cur;
+  const mv=k=>{const p=r.poly[k%n];r.poly[k%n]=[r1(p[0]+ux*d),r1(p[1]+uy*d)]};
+  const c=r.poly[(i+2)%n];const v2=[c[0]-b[0],c[1]-b[1]];const L2=Math.hypot(...v2)||1;const perp=Math.abs((v2[0]*ux+v2[1]*uy)/L2)<0.05;
+  mv(i+1);if(perp&&n>=4&&(i+2)%n!==i)mv(i+2)}
+document.addEventListener('keydown',e=>{if(view.name!=='plan'||!P||dlg.open)return;const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(k==='escape'){draft=[];measPts=[];hover=null;if(tool!=='select')tool='select';else clearSel();planView(true);return}
+  if(k==='enter'&&tool==='poly'){finishPoly();return}if(k==='enter'&&tool==='wall'){draft=[];planView(true);return}
+  if(k==='delete'||k==='backspace'){if(!editMode)return;e.preventDefault();if(selO)$('#odel')?.click();else if(selW)$('#wdel')?.click();else if(sel&&selV!=null)$('#dv')?.click();else if(sel)$('#rd')?.click();return}
+  if(k==='f'){fitView();return}if(k==='+'||k==='='){zoomBy(1/1.3);return}if(k==='-'){zoomBy(1.3);return}
+  const t={v:'select',w:'wall',r:'rect',p:'poly',d:'door',n:'win',e:'erase',m:'measure'}[k];if(t)setTool(t)});
+/* ================= room measuring screen ================= */
+let view={name:'home'};
+const thumbs=new Map();
+function roomSvg(rid){const r=RB(rid),n=r.poly.length;const ab=asBuilt(rid);const all=r.poly.concat(ab?ab.pts:[]);const xs=all.map(p=>p[0]),ys=all.map(p=>-p[1]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const S=Math.max(x1-x0,y1-y0,50);const m=S*0.22+30;const fs=S/14;
+  let s=`<svg viewBox="${x0-m} ${y0-m} ${x1-x0+2*m} ${y1-y0+2*m}" style="width:100%;max-height:46vh" role="img" aria-label="رسم الغرفة"><polygon points="${r.poly.map(([x,y])=>x+','+(-y)).join(' ')}" fill="var(--card)" stroke="var(--wall)" stroke-width="${fs/5}"/>`;
+  if(ab)s+=`<polyline points="${ab.pts.concat([ab.pts[0]]).map(([x,y])=>x+','+(-y)).join(' ')}" fill="none" stroke="var(--real)" stroke-width="${fs/7}"/>`;
+  const c=centroid(r.poly);const cx=c[0],cy=-c[1];
+  for(let i=0;i<n;i++){const a=r.poly[i],b=r.poly[(i+1)%n];const mx=(a[0]+b[0])/2,my=-(a[1]+b[1])/2;let vx=mx-cx,vy=my-cy;const L=Math.hypot(vx,vy)||1;vx/=L;vy/=L;const d=wallDiff(rid,i);const k=cls(d);const col=k==='none'?'var(--mut)':`var(--${k})`;const m1=num(W(rid,i).m);
+    s+=`<text x="${mx+vx*fs*1.1}" y="${my+vy*fs*1.1}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="700" fill="var(--ink)">ج${i+1}</text><text x="${mx-vx*fs*1.1}" y="${my-vy*fs*1.1}" text-anchor="middle" dominant-baseline="middle" font-size="${fs*.8}" fill="${col}" direction="ltr">${m1!=null?m1:Math.round(planLen(r,i))+'؟'}</text>`;
+    const ax=a[0],ay=-a[1];let ux=ax-cx,uy=ay-cy;const U=Math.hypot(ux,uy)||1;s+=`<circle cx="${ax}" cy="${ay}" r="${fs/4}" fill="var(--acc)"/><text x="${ax+ux/U*fs*1.1}" y="${ay+uy/U*fs*1.1}" text-anchor="middle" dominant-baseline="middle" font-size="${fs*.75}" fill="var(--mut)">ز${i+1}</text>`}
+  return s+'</svg>'}
+function thumbsHtml(ids,key){return`<div class="thumbs">${ids.map(id=>`<figure><img data-pid="${id}" alt="صورة"><button data-del="${id}" data-key="${key}" aria-label="حذف الصورة">×</button></figure>`).join('')}</div>`}
+const camBtn=(key,label='صورة')=>`<label class="btn"><input type="file" accept="image/*" multiple data-photo="${key}">📷 ${label}</label>`;
+function openRoom(rid){view={name:'room',rid};M(rid);tabs();roomView();window.scrollTo(0,0)}
+function roomView(){const rid=view.rid,r=RB(rid),st=M(rid),n=r.poly.length;main.oninput=main.onchange=main.onclick=null;
+  main.innerHTML=`<button id="back">→ رجوع للمخطط</button>
+  <h2>${esc(r.name)}</h2><div class="mut">حسب المخطط: ${(Math.abs(area(r.poly))/1e4).toFixed(2)} م² · ${n} جدران</div>
+  <div class="rsplit"><div class="side"><div class="card" id="rsvg"></div><div class="legend"><span><i style="background:var(--wall)"></i>المخطط</span><span><i style="background:var(--real)"></i>الواقع من قياساتك</span></div><div id="chk"></div></div><div>
+  <p class="tip">قِس على ارتفاع متر تقريباً عن الأرض. قِس الطول الكلي لكل جدار من زاوية إلى زاوية، وكل الأبعاد الجزئية من زاوية بداية الجدار نفسها.</p>
+  <h3>الجدران</h3>
+  ${[...Array(n).keys()].map(i=>{const w=W(rid,i);return`<div class="card"><div class="row"><span class="wl">ج${i+1}</span><span class="mut">من ز${i+1} إلى ز${(i+1)%n+1} · المخطط ${Math.round(planLen(r,i))} سم</span></div>
+   <div class="row" style="margin-top:8px"><label class="f">الطول الحقيقي (سم)<input type="number" inputmode="decimal" class="w7" data-w="${i}" data-k="m" value="${esc(w.m)}"></label><span class="badge" id="bd${i}"></span></div>
+   <div class="row"><label class="chk"><input type="checkbox" data-w="${i}" data-k="approx" ${w.approx?'checked':''}>قياس تقريبي (عائق)</label><label class="chk"><input type="checkbox" data-w="${i}" data-k="helper" ${w.helper?'checked':''}>يحتاج مساعد</label></div>
+   <div class="row">${camBtn('w'+i,'صورة الجدار')}<input type="text" placeholder="ملاحظة" data-w="${i}" data-k="note" value="${esc(w.note)}" style="flex:1;font-size:16px"></div>
+   ${thumbsHtml(w.photos,'w'+i)}<div class="mut" id="sv${i}"></div></div>`}).join('')}
+  <h3>الزوايا (طريقة ${P.set.legA} · ${P.set.legB} · ${Math.round(Math.hypot(P.set.legA,P.set.legB))})</h3>
+  <p class="mut">من الزاوية علّم ${P.set.legA} سم على الجدار الأول و${P.set.legB} سم على الجدار الثاني، ثم قِس المسافة بين العلامتين. إذا كانت ${Math.round(Math.hypot(P.set.legA,P.set.legB))} سم فالزاوية قائمة.</p>
+  <div class="grid">${[...Array(n).keys()].map(i=>`<label class="f">ز${i+1} (سم)<input type="number" inputmode="decimal" data-c="${i}" value="${esc(st.corners[i]?.d??'')}"></label>`).join('')}</div>
+  ${n===4?`<h3>القطران (اختياري)</h3><div class="grid"><label class="f">ز1 ↔ ز3 (سم)<input type="number" inputmode="decimal" data-d="0" value="${esc(st.diag[0])}"></label><label class="f">ز2 ↔ ز4 (سم)<input type="number" inputmode="decimal" data-d="1" value="${esc(st.diag[1])}"></label></div>`:''}
+  <h3>ارتفاع السقف</h3><div class="grid"><label class="f">النقطة 1 (سم)<input type="number" inputmode="decimal" data-h="0" value="${esc(st.ceil[0])}"></label><label class="f">النقطة 2 (سم)<input type="number" inputmode="decimal" data-h="1" value="${esc(st.ceil[1])}"></label></div>
+  <h3>الفتحات والعناصر</h3><p class="mut">"البعد عن الزاوية" يُقاس من زاوية بداية الجدار.</p>
+  <div id="items">${st.items.map((it,k)=>itemCard(it,k,n)).join('')||'<p class="mut">لا شيء بعد.</p>'}</div>
+  <button class="pri" id="addit">+ إضافة باب أو نافذة أو عنصر</button>
+  <h3>صور عامة للغرفة</h3>${camBtn('room','صور الغرفة')}${thumbsHtml(st.photos,'room')}
+  <h3>ملاحظات الغرفة</h3><textarea rows="3" data-note>${esc(st.note)}</textarea>
+  <div class="row" style="margin:16px 0"><button id="back2">→ رجوع للمخطط</button>${(()=>{const i=P.rooms.findIndex(x=>x.id===rid);const nx=P.rooms[i+1];return nx?`<button class="pri" data-next="${nx.id}">التالية: ${esc(nx.name)} ←</button>`:''})()}</div></div></div>`;
+  bindRoom();refreshRoom();loadThumbs()}
+function itemCard(it,k,n){const opts=[...Array(n).keys()].map(i=>`<option value="${i}" ${+it.wall===i?'selected':''}>ج${i+1}</option>`).join('');const showH=['door','win','ac','beam','other','proj','col'].includes(it.type),showS=['win','sock','ac','water'].includes(it.type),showD=['col','proj','beam','win','door'].includes(it.type);
+  return`<div class="card" data-it="${k}"><div class="row"><select data-ik="type" style="flex:1">${Object.entries(TYPES).map(([v,l])=>`<option value="${v}" ${it.type===v?'selected':''}>${l}</option>`).join('')}</select><select data-ik="wall" class="w5">${opts}</select><button data-idel="${k}">حذف</button></div>
+  <div class="grid" style="margin-top:8px"><label class="f">البعد عن الزاوية<input type="number" inputmode="decimal" data-ik="from" value="${esc(it.from)}"></label><label class="f">العرض<input type="number" inputmode="decimal" data-ik="w" value="${esc(it.w)}"></label>${showH?`<label class="f">الارتفاع<input type="number" inputmode="decimal" data-ik="h" value="${esc(it.h)}"></label>`:''}${showS?`<label class="f">الارتفاع عن الأرض<input type="number" inputmode="decimal" data-ik="sill" value="${esc(it.sill)}"></label>`:''}${showD?`<label class="f">${it.type==='door'||it.type==='win'?'سماكة الجدار (الحلق)':'البروز / العمق'}<input type="number" inputmode="decimal" data-ik="depth" value="${esc(it.depth)}"></label>`:''}</div>
+  <div class="row" style="margin-top:6px">${camBtn('i'+k)}<input type="text" placeholder="ملاحظة" data-ik="note" value="${esc(it.note)}" style="flex:1;font-size:16px"></div>${thumbsHtml(it.photos||[],'i'+k)}</div>`}
+function refreshRoom(){const rid=view.rid,r=RB(rid),n=r.poly.length;for(let i=0;i<n;i++){const d=wallDiff(rid,i),b=$('#bd'+i);b.className='badge b-'+cls(d);b.textContent=d==null?'لم يُقس':d===0?'مطابق تماماً':(d>0?'أطول ':'أقصر ')+Math.abs(d)+' سم';const m=num(W(rid,i).m),p=planLen(r,i);$('#sv'+i).textContent=m!=null&&(m<p*0.6||m>p*1.4)?'⚠ الرقم بعيد جداً عن المخطط، تأكد منه (هل كتبته بالسنتيمتر؟)':''}
+  $('#rsvg').innerHTML=roomSvg(rid);$('#chk').innerHTML=checks(rid).map(([c,t])=>`<div class="check ${c}">${esc(t)}</div>`).join('')}
+function bindRoom(){const rid=view.rid,st=M(rid);
+  $('#back').onclick=$('#back2').onclick=()=>go('plan');
+  main.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>openRoom(b.dataset.next));
+  main.oninput=e=>{const t=e.target,ds=t.dataset;
+    if(ds.w!=null){W(rid,+ds.w)[ds.k]=t.type==='checkbox'?t.checked:t.value}
+    else if(ds.c!=null){(st.corners[ds.c]||(st.corners[ds.c]={})).d=t.value}
+    else if(ds.d!=null){st.diag[+ds.d]=t.value}else if(ds.h!=null){st.ceil[+ds.h]=t.value}else if(ds.note!=null){st.note=t.value}
+    else if(ds.ik){const k=+t.closest('[data-it]').dataset.it;st.items[k][ds.ik]=t.value;if(ds.ik==='type'){save();roomView();return}}
+    else return;save();refreshRoom()};
+  main.onchange=async e=>{const t=e.target;if(!t.dataset.photo)return;const files=[...t.files];t.value='';if(!files.length)return;toast('جارٍ حفظ الصورة…');
+    for(const f of files){try{const blob=await shrink(f,1600,0.72);const id=uid('p');await putPhoto(id,blob);listFor(t.dataset.photo).push(id)}catch(err){toast('تعذر قراءة الصورة')}}
+    save();roomView();toast('تم حفظ الصورة')};
+  main.onclick=async e=>{const t=e.target.closest('button');if(!t)return;
+    if(t.dataset.del){const list=listFor(t.dataset.key);const i=list.indexOf(t.dataset.del);if(i>-1&&await ask('حذف هذه الصورة؟')){list.splice(i,1);await delPhoto(t.dataset.del);save();roomView()}}
+    else if(t.dataset.idel!=null){if(await ask('حذف هذا العنصر؟')){const it=st.items.splice(+t.dataset.idel,1)[0];(it.photos||[]).forEach(delPhoto);save();roomView()}}
+    else if(t.id==='addit'){st.items.push({id:uid('i'),type:'door',wall:'0',from:'',w:'',h:'',sill:'',depth:'',note:'',photos:[]});save();roomView();const c=main.querySelectorAll('[data-it]');c[c.length-1]?.scrollIntoView({block:'center'})}}}
+function listFor(key){const st=M(view.rid);if(key==='room')return st.photos;if(key[0]==='w')return W(view.rid,+key.slice(1)).photos;const it=st.items[+key.slice(1)];return it.photos||(it.photos=[])}
+async function shrink(file,max,q){let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){bmp=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(file)})}const w=bmp.width,h=bmp.height,k=Math.min(1,max/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(res=>c.toBlob(res,'image/jpeg',q))}
+async function loadThumbs(){for(const img of main.querySelectorAll('img[data-pid]')){const id=img.dataset.pid;let u=thumbs.get(id);if(!u){const b=await getPhoto(id);if(!b){img.alt='الصورة غير موجودة';continue}u=URL.createObjectURL(b);thumbs.set(id,u)}img.src=u;img.onclick=()=>modal(`<img src="${u}" style="width:100%;border-radius:8px" alt="صورة"><div class="row" style="margin-top:10px"><button id="dc">إغلاق</button></div>`,d=>{$('#dc').onclick=()=>d()})}}
+
+/* ================= comparison screen ================= */
+function cmpData(){const rows=[];let pa=0,ra=0,nm=0,walls=0,wm=0;const walld=[];
+  P.rooms.forEach(r=>{const n=r.poly.length;walls+=n;const ab=asBuilt(r.id);const plA=Math.abs(area(r.poly))/1e4;pa+=plA;
+    const ws=r.poly.map((_,i)=>{const pl=planLen(r,i),m=num(P.meas[r.id]?.walls[i]?.m);if(m!=null){wm++;walld.push({r,i,pl,m,d:r1(m-pl)})}return{pl,m,d:m==null?null:r1(m-pl)}});
+    if(ab){nm++;ra+=ab.area}rows.push({r,ab,plA,ws})});
+  walld.sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));return{rows,pa,ra,nm,walls,wm,walld}}
+function cmpView(){const C=cmpData();const measuredPlanA=C.rows.filter(x=>x.ab).reduce((a,x)=>a+x.plA,0);const dA=C.ra-measuredPlanA;
+  main.innerHTML=`<div class="row" style="justify-content:space-between"><h2>المقارنة مع المخطط الأصلي</h2>${window.AndroidApp?"":'<button id="prt" class="noprint">طباعة / PDF</button>'}</div>
+  <div class="kpis"><div class="kpi">جدران مقاسة<b>${C.wm} / ${C.walls}</b></div><div class="kpi">غرف مقاسة<b>${C.nm} / ${P.rooms.length}</b></div>
+  <div class="kpi">فرق المساحة في الغرف المقاسة<b style="color:${Math.abs(dA)<0.3?'var(--ok)':'var(--warn)'}">${dA>=0?'+':''}${dA.toFixed(2)} م²</b></div>
+  <div class="kpi">أكبر فرق في جدار<b style="color:var(--${C.walld[0]?cls(C.walld[0].d):'mut'})">${C.walld[0]?(C.walld[0].d>0?'+':'')+C.walld[0].d+' سم':'—'}</b></div></div>
+  <div class="row"><label class="chk"><input type="checkbox" id="sp" ${showPlan?'checked':''}>المخطط الأصلي</label><label class="chk"><input type="checkbox" id="sr" ${showReal?'checked':''}>الواقع</label><button id="zf">ملء الشاشة</button></div>
+  <div class="legend"><span><i style="background:var(--ink)"></i>المخطط الأصلي (متقطع)</span><span><i style="background:var(--real)"></i>الواقع من القياسات</span><span><i style="background:var(--bad)"></i>دائرة حمراء: الغرفة لا تنغلق</span></div>
+  <div class="cv" id="cv"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="مقارنة المخطط بالواقع"><g id="bg"></g><g id="fg"></g></svg></div>
+  ${C.walld.length?`<h3>أكبر الفروق</h3><table class="stack"><thead><tr><th>الغرفة</th><th>الجدار</th><th class="n">المخطط</th><th class="n">الواقع</th><th class="n">الفرق</th></tr></thead><tbody>${C.walld.slice(0,10).map(w=>`<tr><td>${esc(w.r.name)}</td><td>ج${w.i+1}</td><td class="n">${Math.round(w.pl)}</td><td class="n">${w.m}</td><td class="n"><span class="badge b-${cls(w.d)}">${w.d>0?'+':''}${w.d}</span></td></tr>`).join('')}</tbody></table>`:'<p class="tip">لم تُقس أي جدران بعد. ابدأ من شاشة المخطط.</p>'}
+  ${C.nm?'<div class="card"><h3 style="margin-top:0">رسم المخطط على الواقع</h3><p class="mut">ينشئ مشروعاً جديداً غرفه مرسومة من قياساتك (الغرف غير المقاسة تبقى كما في المخطط)، مع نفس الجدران والفتحات والخلفية، لتكمل التصميم عليه. هذا المشروع يبقى كما هو للمقارنة.</p><button class="pri" id="mkreal">إنشاء مخطط الواقع</button></div>':''}<h3>كل الغرف</h3>${C.rows.map(x=>{const g=x.ab?x.ab.gap:null;return`<details class="card"><summary><span style="flex:1">${esc(x.r.name)}</span>${x.ab?`<span class="badge b-${Math.abs(x.ab.area-x.plA)<0.1?'ok':Math.abs(x.ab.area-x.plA)<0.3?'warn':'bad'}" dir="ltr">${(x.ab.area-x.plA>=0?'+':'')+(x.ab.area-x.plA).toFixed(2)} م²</span>`:'<span class="badge b-none">لم تُقس</span>'}</summary>
+    <p class="mut">المساحة: المخطط ${x.plA.toFixed(2)} م²${x.ab?` · الواقع ${x.ab.area.toFixed(2)} م²`:''}${g!=null?` · ${g<3?'تنغلق جيداً':'لا تنغلق بفرق '+g.toFixed(1)+' سم'}`:''}</p>
+    <table class="stack"><thead><tr><th>الجدار</th><th class="n">المخطط</th><th class="n">الواقع</th><th class="n">الفرق</th></tr></thead><tbody>${x.ws.map((w,i)=>`<tr><td>ج${i+1}</td><td class="n">${Math.round(w.pl)}</td><td class="n">${w.m??'—'}</td><td class="n">${w.d==null?'—':`<span class="badge b-${cls(w.d)}">${w.d>0?'+':''}${w.d}</span>`}</td></tr>`).join('')}</tbody></table>
+    <button data-room="${x.r.id}" style="margin-top:8px">فتح القياس</button></details>`}).join('')}`;
+  fitView();drawBg();attachViewer({tap:pt=>{const r=pickRoom(pt);if(r){const d=main.querySelector(`[data-room="${r.id}"]`)?.closest('details');if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})}}}});
+  $('#sp').onchange=e=>{showPlan=e.target.checked;drawFg()};$('#sr').onchange=e=>{showReal=e.target.checked;drawFg()};$('#zf').onclick=fitView;
+  main.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>openRoom(b.dataset.room));
+  const mk=$('#mkreal');if(mk)mk.onclick=async()=>{const n=await askText('اسم المخطط الجديد',P.name+' (الواقع)');if(n==null)return;const q=JSON.parse(JSON.stringify(P));q.id=uid('j');q.name=n||P.name+' (الواقع)';q.rooms=P.rooms.map(r=>{const ab=asBuilt(r.id);return{id:r.id,name:r.name,poly:ab?normKeep(ab.pts.map(p=>[r1(p[0]),r1(p[1])])):r.poly}});q.meas={};P=q;prepBg();undoStack=[];await saveNow();editMode=true;tool='select';go('plan');toast('أُنشئ مخطط الواقع. عدّل الجدران والفتحات عليه.')};
+  const pr=$('#prt');if(pr)pr.onclick=()=>{try{window.print()}catch(e){}}}
+
+/* ================= export ================= */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zip(files){const enc=new TextEncoder();const parts=[],cd=[];let off=0;for(const f of files){const name=enc.encode(f.name),d=f.data,crc=crc32(d);const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,name.length,true);parts.push(h,name,d);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,name.length,true);c.setUint32(42,off,true);cd.push(c,name);off+=30+name.length+d.length}
+  const cdSize=cd.reduce((a,b)=>a+b.byteLength,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdSize,true);e.setUint32(16,off,true);return new Blob([...parts,...cd,e],{type:'application/zip'})}
+function unzip(buf){const v=new DataView(buf),u=new Uint8Array(buf),dec=new TextDecoder();let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw 0;const n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true);const out={};for(let i=0;i<n;i++){const nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),sz=v.getUint32(p+20,true),lo=v.getUint32(p+42,true);const name=dec.decode(u.subarray(p+46,p+46+nl));const lnl=v.getUint16(lo+26,true),lxl=v.getUint16(lo+28,true);out[name]=u.slice(lo+30+lnl+lxl,lo+30+lnl+lxl+sz);p+=46+nl+xl+cl}return out}
+const safe=s=>String(s).replace(/[\\/:*?"<>|\s]+/g,'-');
+function csv(){const rows=[['الغرفة','العنصر','رقم','المخطط (سم)','الحقيقي (سم)','الفرق (سم)','تقريبي','يحتاج مساعد','ملاحظة','الصور']];
+  P.rooms.forEach(r=>{const st=P.meas[r.id];if(!st)return;r.poly.forEach((_,i)=>{const w=st.walls[i];if(!w)return;rows.push([r.name,'جدار','ج'+(i+1),Math.round(planLen(r,i)),w.m,wallDiff(r.id,i)??'',w.approx?'نعم':'',w.helper?'نعم':'',w.note,w.photos.length])});
+    Object.entries(st.corners).forEach(([i,c])=>{if(num(c.d)==null)return;const a=cornerAngle(r.id,+i);rows.push([r.name,'زاوية','ز'+(+i+1),'',c.d,a!=null&&!isNaN(a)?a.toFixed(1)+'°':'','','','',''])});
+    st.diag.forEach((d,k)=>{if(num(d)!=null)rows.push([r.name,'قطر',k?'ز2-ز4':'ز1-ز3','',d,'','','','',''])});
+    st.ceil.forEach((d,k)=>{if(num(d)!=null)rows.push([r.name,'ارتفاع السقف',k+1,'',d,'','','','',''])});
+    const ab=asBuilt(r.id);if(ab)rows.push([r.name,'المساحة (م²)','',(Math.abs(area(r.poly))/1e4).toFixed(2),ab.area.toFixed(2),(ab.area-Math.abs(area(r.poly))/1e4).toFixed(2),'','','',''])
+    st.items.forEach(it=>rows.push([r.name,TYPES[it.type],'ج'+(+it.wall+1),'',`بعد ${it.from} · عرض ${it.w}`+(it.h?` · ارتفاع ${it.h}`:'')+(it.sill?` · عن الأرض ${it.sill}`:'')+(it.depth?` · عمق ${it.depth}`:''),'','','',it.note,(it.photos||[]).length]))});
+  return'﻿'+rows.map(r=>r.map(c=>{c=String(c??'');return/[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n')}
+function dxfText(s){return String(s).replace(/[^\x20-\x7e]/g,c=>'\\U+'+c.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0'))}
+function buildDXF(withBg){const o=[];const E=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(a[i],a[i+1])};
+  const layers=[['PLAN-WALLS',7],['PLAN-DOORS',6],['PLAN-WINDOWS',4],['PLAN-ORIGINAL',8],['AS-BUILT',5],['AS-BUILT-OPENINGS',1],['AS-BUILT-DIMS',3],['AS-BUILT-LABELS',7],['ORIGINAL-BG',9]];
+  E(0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1009',9,'$INSUNITS',70,5,0,'ENDSEC');
+  E(0,'SECTION',2,'TABLES',0,'TABLE',2,'LAYER',70,layers.length);layers.forEach(([n,c])=>E(0,'LAYER',2,n,70,0,62,c,6,'CONTINUOUS'));E(0,'ENDTAB',0,'ENDSEC');
+  E(0,'SECTION',2,'ENTITIES');
+  const line=(L,a,b)=>E(0,'LINE',8,L,10,a[0].toFixed(2),20,a[1].toFixed(2),30,0,11,b[0].toFixed(2),21,b[1].toFixed(2),31,0);
+  const text=(L,p,h,t,rot=0)=>E(0,'TEXT',8,L,10,p[0].toFixed(2),20,p[1].toFixed(2),30,0,40,h,1,dxfText(t),50,rot.toFixed(2),72,1,11,p[0].toFixed(2),21,p[1].toFixed(2),31,0);
+  (P.walls||[]).forEach(w=>{const q=wallPoly(w);for(let i=0;i<4;i++)line('PLAN-WALLS',q[i],q[(i+1)%4])});
+  (P.openings||[]).forEach(o=>{const g=opGeom(o);if(!g)return;const{P1,P2,nx,ny,ux,uy,t}=g;const q=(p,k)=>[p[0]+nx*k,p[1]+ny*k];const L=o.kind==='door'?'PLAN-DOORS':'PLAN-WINDOWS';line(L,q(P1,t/2),q(P1,-t/2));line(L,q(P2,t/2),q(P2,-t/2));
+    if(o.kind==='win'){line(L,q(P1,t/2),q(P2,t/2));line(L,q(P1,-t/2),q(P2,-t/2));line(L,P1,P2)}else{const side=o.side||1,hinge=o.flip?P2:P1,dir=o.flip?-1:1;const hf=q(hinge,side*t/2);line(L,hf,[hf[0]+nx*side*o.w,hf[1]+ny*side*o.w]);let prev=null;for(let i=0;i<=12;i++){const th=i/12*Math.PI/2;const p=[hf[0]+o.w*(Math.cos(th)*nx*side+Math.sin(th)*ux*dir),hf[1]+o.w*(Math.cos(th)*ny*side+Math.sin(th)*uy*dir)];if(prev)line(L,prev,p);prev=p}}});
+  if(withBg)(P.bg.layers||[]).forEach(Ly=>{if(!Ly.on)return;const hid=new Set(Ly.hidden||[]);Ly.lines.forEach((l,li)=>{if(hid.has(li))return;for(let i=0;i+3<l.length;i+=2)line('ORIGINAL-BG',[l[i],l[i+1]],[l[i+2],l[i+3]])})});
+  P.rooms.forEach(r=>{const n=r.poly.length;for(let i=0;i<n;i++)line('PLAN-ORIGINAL',r.poly[i],r.poly[(i+1)%n]);
+    const ab=asBuilt(r.id);const pts=ab?ab.pts:null;const c=centroid(r.poly);text('AS-BUILT-LABELS',c,18,r.name);
+    if(!pts)return;for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n];line('AS-BUILT',a,b);const L=num(P.meas[r.id]?.walls[i]?.m);
+      const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);let deg=ang*180/Math.PI;if(deg>90)deg-=180;if(deg<-90)deg+=180;const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];const nx=-Math.sin(ang),ny=Math.cos(ang);
+      text('AS-BUILT-DIMS',[mid[0]-nx*14,mid[1]-ny*14],10,(L!=null?L:Math.round(planLen(r,i))+'?')+'')}
+    text('AS-BUILT-LABELS',[c[0],c[1]-24],12,ab.area.toFixed(2)+' m2');
+    (P.meas[r.id].items||[]).forEach(it=>{const wi=+it.wall;const a=pts[wi],b=pts[(wi+1)%n];if(!a||!b)return;const L=dist(a,b)||1;const f=num(it.from),w=num(it.w);if(f==null||w==null)return;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;const p1=[a[0]+ux*f,a[1]+uy*f],p2=[a[0]+ux*(f+w),a[1]+uy*(f+w)];const nx=-uy*8,ny=ux*8;
+      line('AS-BUILT-OPENINGS',[p1[0]-nx,p1[1]-ny],[p1[0]+nx,p1[1]+ny]);line('AS-BUILT-OPENINGS',[p2[0]-nx,p2[1]-ny],[p2[0]+nx,p2[1]+ny]);line('AS-BUILT-OPENINGS',p1,p2);text('AS-BUILT-OPENINGS',[(p1[0]+p2[0])/2-nx*3,(p1[1]+p2[1])/2-ny*3],8,TYPES[it.type]+' '+w)})});
+  E(0,'ENDSEC',0,'EOF');return o.join('\r\n')+'\r\n'}
+async function projectZip(){const enc=new TextEncoder();const files=[{name:'project.json',data:enc.encode(JSON.stringify({app:'bashar-measure',v:2,exported:new Date().toString(),units:'cm',project:P}))},{name:'measurements.csv',data:enc.encode(csv())},{name:'as-built.dxf',data:enc.encode(buildDXF(true))}];
+  const names=new Map();P.rooms.forEach((r,ri)=>{const st=P.meas[r.id];if(!st)return;const rn=(ri+1)+'-'+safe(r.name);Object.entries(st.walls).forEach(([i,w])=>w.photos.forEach((id,k)=>names.set(id,`${rn}/W${+i+1}-${k+1}`)));st.photos.forEach((id,k)=>names.set(id,`${rn}/room-${k+1}`));st.items.forEach((it,j)=>(it.photos||[]).forEach((id,k)=>names.set(id,`${rn}/item${j+1}-${it.type}-W${+it.wall+1}-${k+1}`)))});
+  if(P.bg.img)names.set(P.bg.img.pid,'plan-image');
+  for(const[id,label]of names){const b=await getPhoto(id);if(b)files.push({name:`photos/${label}__${id}.jpg`,data:new Uint8Array(await b.arrayBuffer())})}return zip(files)}
+let DL=null;
+async function saveBlob(fn,blob,mime){
+  if(window.AndroidApp){const u8=new Uint8Array(await blob.arrayBuffer());if(!AndroidApp.begin(fn,mime))throw 0;const CH=786432;for(let i=0;i<u8.length;i+=CH){let bin='';const part=u8.subarray(i,i+CH);for(let j=0;j<part.length;j+=8192)bin+=String.fromCharCode.apply(null,part.subarray(j,j+8192));if(!AndroidApp.chunk(btoa(bin)))throw 0}AndroidApp.end(true);return'حُفظ في مجلد التنزيلات (Download) باسم '+fn}
+  if(DL){try{await DL.save({filename:fn,data:blob});return'تم الحفظ: '+fn}catch(e){}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();return'تم تجهيز '+fn}
+const stamp=()=>{const d=new Date(),p=v=>String(v).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`};
+function expView(){main.innerHTML=`<h2>تصدير ${esc(P.name)}</h2>
+  <div class="card"><h3 style="margin-top:0">ملف المشروع الكامل (zip)</h3><p class="mut">القياسات والصور وملف DXF للواقع وجدول CSV. أرسله لنا لتحديث المخطط، وهو نفسه النسخة الاحتياطية.</p><button class="pri" id="ex" style="width:100%">⬇ تنزيل ملف المشروع</button></div>
+  <div class="card"><h3 style="margin-top:0">مخطط الواقع (DXF)</h3><p class="mut">يفتح في AutoCAD بالسنتيمتر. طبقات: المخطط الأصلي، الواقع، الفتحات، الأبعاد، الأسماء.</p><label class="chk"><input type="checkbox" id="wbg" checked>إضافة خطوط المخطط الأصلي كخلفية</label><button class="pri" id="exd" style="width:100%">⬇ تنزيل DXF</button></div>
+  <p class="mut" id="exs"></p>
+  <h3>إعدادات طريقة الزوايا</h3><div class="grid"><label class="f">الضلع الأول (سم)<input type="number" id="la" value="${esc(P.set.legA)}"></label><label class="f">الضلع الثاني (سم)<input type="number" id="lb" value="${esc(P.set.legB)}"></label></div>
+  <p class="mut">في الغرف الصغيرة استخدم 30 و40 (والوتر 50).</p>
+  ${P.bg.layers&&P.bg.layers.length?`<details class="card"><summary>طبقات المخطط الظاهرة</summary>${P.bg.layers.map((L,i)=>`<label class="lay"><input type="checkbox" data-lay="${i}" ${L.on?'checked':''} style="width:22px;height:22px"><i style="background:${esc(L.color)}"></i><span style="flex:1">${esc(L.name)}</span></label>`).join('')}</details>`:''}
+  <details class="card"><summary>نصائح القياس بالمتر الشريطي وحدك</summary><ul>
+   <li>ثبّت رأس المتر في الزاوية بشريط لاصق أو مسمار صغير، ثم شدّه على الأرض ملاصقاً للجدار.</li><li>متر معدني 5 أو 8 م بعرض 25 مم يبقى مستقيماً لمسافة أطول.</li>
+   <li>قِس الطول الكلي أولاً، ثم كل الأبعاد الجزئية من نفس الزاوية.</li><li>سماكة الجدار تقاس عند حلق الباب أو النافذة.</li></ul></details>
+  <details class="card"><summary>حذف المشروع</summary><p class="mut">صدّر نسخة احتياطية قبل الحذف.</p><button id="wipe" class="dng">حذف ${esc(P.name)} نهائياً</button></details>`;
+  const st=$('#exs');
+  $('#ex').onclick=async()=>{st.textContent='جارٍ تجهيز الملف…';try{const b=await projectZip();st.textContent=await saveBlob(`${safe(P.name)}-${stamp()}.zip`,b,'application/zip')+` (${(b.size/1048576).toFixed(1)} ميغابايت)`}catch(e){st.textContent='تعذر تجهيز الملف.'}};
+  $('#exd').onclick=async()=>{try{const b=new Blob([buildDXF($('#wbg').checked)],{type:'application/dxf'});st.textContent=await saveBlob(`${safe(P.name)}-as-built-${stamp()}.dxf`,b,'application/dxf')}catch(e){st.textContent='تعذر تجهيز الملف.'}};
+  $('#la').oninput=e=>{P.set.legA=num(e.target.value)||60;save()};$('#lb').oninput=e=>{P.set.legB=num(e.target.value)||80;save()};
+  main.querySelectorAll('[data-lay]').forEach(c=>c.onchange=()=>{P.bg.layers[+c.dataset.lay].on=c.checked;prepBg();save()});
+  $('#wipe').onclick=async()=>{if(!await ask(`حذف ${P.name} وكل قياساته وصوره؟`))return;projPhotos(P).forEach(delPhoto);await kvDel('proj:'+P.id);await kvDel('base:'+P.id);if(SY&&SY.token){const dl=JSON.parse(await kvGet('deleted')||'[]');dl.push(P.id);await kvSet('deleted',JSON.stringify(dl))}LIST=LIST.filter(x=>x.id!==P.id);await kvSet('projects',JSON.stringify(LIST));P=null;go('home')}}
+
+/* ================= home ================= */
+function homeView(){main.innerHTML=`<h2>مشاريعي</h2>
+  <div class="list">${LIST.map(p=>`<button class="ritem" data-p="${esc(p.id)}"><span>${esc(p.name)}<br><span class="mut">${p.rooms||0} غرفة · ${new Date(p.updated||Date.now()).toLocaleDateString('ar-SY')}</span></span><span>←</span></button>`).join('')||'<p class="mut">لا مشاريع بعد.</p>'}</div>
+  <h3>مخطط جديد</h3>
+  <div class="list"><label class="btn pri"><input type="file" accept=".dxf,application/dxf,application/octet-stream,*/*" id="fdxf">📐 من ملف DXF (AutoCAD)</label>
+  <label class="btn"><input type="file" accept="image/*" id="fimg">🖼 من صورة مخطط (تصوير أو صورة شاشة لملف PDF)</label>
+  <button id="fnew">✏ مخطط فارغ أرسمه بنفسي</button></div>
+  <p class="mut">ملف DWG: افتحه في AutoCAD واحفظه بصيغة DXF أولاً.</p>
+  <h3>المزامنة</h3><div class="card"><p class="mut" id="sst" style="margin:0 0 8px">${SY&&SY.token?esc(SY.status||"مفعّلة مع "+SY.repo):"غير مفعّلة. فعّلها لتظهر بياناتك على الهاتف والكمبيوتر."}</p><div class="row"><button id="hsy" class="pri">${SY&&SY.token?"مزامنة الآن":"تفعيل المزامنة"}</button>${SY&&SY.token?'<button id="hss">الإعدادات</button>':""}</div></div><h3>استيراد نسخة احتياطية</h3><label class="btn"><input type="file" accept=".zip,application/zip,application/json,*/*" id="imp">📂 ملف zip من هذا التطبيق</label>`;
+  main.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>openProject(b.dataset.p));
+  $('#hsy').onclick=()=>SY&&SY.token?syncAll(true):go('sync');const hss=$('#hss');if(hss)hss.onclick=()=>go('sync');
+  $('#fdxf').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importDXF(f)};
+  $('#fimg').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importImage(f)};
+  $('#fnew').onclick=async()=>{const n=await askText('اسم المشروع','بيت جديد');if(n==null)return;P=newProject(n||'بيت جديد');prepBg();undoStack=[];await saveNow();editMode=true;tool='rect';go('plan');toast('اكتب أبعاد أول غرفة ثم المس مكانها')};
+  $('#imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importBackup(f)}}
+async function importBackup(f){try{let data,files={};if(/json$/i.test(f.name))data=JSON.parse(await f.text());else{files=unzip(await f.arrayBuffer());const j=files['project.json']||files['measurements.json'];data=JSON.parse(new TextDecoder().decode(j))}
+  let p;if(data.project)p=data.project;else if(data.data&&data.data.rooms){p=sampleProject();p.meas=data.data.rooms;p.set=data.data.set||p.set}else throw 0;
+  const ex=LIST.find(x=>x.id===p.id);if(ex&&!await ask(`يوجد مشروع "${ex.name}". استبداله بمحتوى الملف؟`))return;
+  for(const[n,u]of Object.entries(files)){const m=n.match(/__(p[a-z0-9]+)\.jpg$/);if(m)await putPhoto(m[1],new Blob([u],{type:'image/jpeg'}))}
+  P=p;P.set=P.set||{legA:60,legB:80};prepBg();await saveNow();toast('تم الاستيراد');go('plan')}catch(err){toast('الملف غير صالح')}}
+function sampleProject(){return JSON.parse(document.getElementById('sample').textContent)}
+
+/* ================= GitHub sync ================= */
+let SY=null,syncing=false,autoT=null;
+const DEF_REPO='abdulrahman1994abdullatif-jpg/bashar-measure-app';
+async function loadSync(){try{SY=JSON.parse(await kvGet('sync')||'null')}catch(e){SY=null}}
+function setSyncStatus(t){const e=$('#sst');if(e)e.textContent=t;if(SY){SY.status=t}}
+const ghH=extra=>Object.assign({'Authorization':'Bearer '+SY.token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},extra||{});
+const ghURL=p=>'https://api.github.com/repos/'+SY.repo+'/contents/'+p;
+const b64enc=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)};
+const b64dec=s=>{const b=atob(s.replace(/\s/g,''));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const herr=(m,st)=>{const e=new Error(m);e.status=st;return e};
+async function ghGetJSON(path){const r=await fetch(ghURL(path)+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw herr('GET',r.status);const j=await r.json();let txt;
+  if(j.content&&j.encoding==='base64')txt=new TextDecoder().decode(b64dec(j.content));else{const r2=await fetch('https://api.github.com/repos/'+SY.repo+'/git/blobs/'+j.sha,{headers:ghH({Accept:'application/vnd.github.raw'})});if(!r2.ok)throw herr('BLOB',r2.status);txt=await r2.text()}
+  return{sha:j.sha,data:JSON.parse(txt)}}
+async function ghPut(path,u8,sha,msg){const r=await fetch(ghURL(path),{method:'PUT',headers:ghH({'Content-Type':'application/json'}),body:JSON.stringify(Object.assign({message:msg,content:b64enc(u8)},sha?{sha}:{}))});if(!r.ok)throw herr('PUT',r.status);return(await r.json()).content.sha}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function merge3(b,l,r){if(same(l,r))return l;if(b!==undefined&&same(b,l))return r;if(b!==undefined&&same(b,r))return l;
+  if(Array.isArray(l)&&Array.isArray(r)){
+    if(l.every(x=>typeof x==='string')&&r.every(x=>typeof x==='string')){const o=l.slice();r.forEach(x=>{if(!o.includes(x))o.push(x)});if(Array.isArray(b))return o.filter(x=>!(b.includes(x)&&(!l.includes(x)||!r.includes(x))));return o}
+    if(l.length&&r.length&&l.every(x=>x&&typeof x==='object'&&x.id)&&r.every(x=>x&&typeof x==='object'&&x.id)){const bb=Array.isArray(b)?b:[];const out=[];const ids=[...new Set([...l.map(x=>x.id),...r.map(x=>x.id)])];
+      ids.forEach(id=>{const L=l.find(x=>x.id===id),R=r.find(x=>x.id===id),B=bb.find(x=>x.id===id);if(L&&R)out.push(merge3(B,L,R));else if(L){if(!(B&&same(B,L)))out.push(L)}else if(R){if(!(B&&same(B,R)))out.push(R)}});return out}
+    return l}
+  if(l&&r&&typeof l==='object'&&typeof r==='object'){const o={};const bo=b&&typeof b==='object'?b:{};new Set([...Object.keys(l),...Object.keys(r)]).forEach(k=>{
+      if(!(k in r)){if(!(k in bo)||!same(bo[k],l[k]))o[k]=l[k];return}if(!(k in l)){if(!(k in bo)||!same(bo[k],r[k]))o[k]=r[k];return}o[k]=merge3(bo[k],l[k],r[k])});return o}
+  return l}
+async function syncProject(id,tries=0){const ls=await kvGet('proj:'+id);let local=ls?JSON.parse(ls):null;const start=P&&P.id===id?JSON.stringify(P):null;if(start)local=JSON.parse(start);
+  const bs=await kvGet('base:'+id);const base=bs?JSON.parse(bs):undefined;const rem=await ghGetJSON('data/projects/'+id+'.json');
+  let merged=!rem?local:!local?rem.data:merge3(base,local,rem.data);if(!merged)return;
+  if(!rem||!same(merged,rem.data)){try{await ghPut('data/projects/'+id+'.json',new TextEncoder().encode(JSON.stringify(merged)),rem&&rem.sha,`${merged.name}: ${SY.device||'جهاز'}`)}catch(e){if((e.status===409||e.status===422)&&tries<2)return syncProject(id,tries+1);throw e}}
+  if(P&&P.id===id){const now=JSON.stringify(P);const fin=now===start?merged:merge3(JSON.parse(start),JSON.parse(now),merged);if(!same(fin,P)){P=fin;P.walls=P.walls||[];P.openings=P.openings||[];prepBg();refreshView()}merged=fin}
+  await kvSet('proj:'+id,JSON.stringify(merged));await kvSet('base:'+id,JSON.stringify(rem&&same(merged,rem.data)?rem.data:merged));
+  const e=LIST.find(x=>x.id===id);const meta={id,name:merged.name,updated:e?e.updated:Date.now(),rooms:merged.rooms.length};if(e)Object.assign(e,meta);else LIST.push(meta)}
+async function syncPhotos(){const up=new Set(JSON.parse(await kvGet('photosSynced')||'[]'));const ids=new Set();for(const m of LIST){const s=await kvGet('proj:'+m.id);if(s)projPhotos(JSON.parse(s)).forEach(i=>ids.add(i))}
+  let n=0,d=0;for(const id of ids){if(up.has(id))continue;const b=await getPhoto(id);
+    if(b){try{await ghPut('data/photos/'+id+'.jpg',new Uint8Array(await b.arrayBuffer()),null,'photo')}catch(e){if(e.status!==422)throw e}n++;setSyncStatus(`رفع الصور ${n}…`)}
+    else{const r=await fetch(ghURL('data/photos/'+id+'.jpg'),{headers:ghH({Accept:'application/vnd.github.raw'})});if(!r.ok)continue;await putPhoto(id,new Blob([await r.arrayBuffer()],{type:'image/jpeg'}));d++;setSyncStatus(`تنزيل الصور ${d}…`)}
+    up.add(id);if((n+d)%5===0)await kvSet('photosSynced',JSON.stringify([...up]))}
+  await kvSet('photosSynced',JSON.stringify([...up]));return{n,d}}
+async function syncAll(manual){if(!SY||!SY.token){if(manual)go('sync');return}if(syncing)return;if(!navigator.onLine){setSyncStatus('لا يوجد إنترنت، ستتم المزامنة لاحقاً');return}syncing=true;setSyncStatus('جارٍ المزامنة…');
+  try{if(P)await saveNow();const lr=await fetch(ghURL('data/projects')+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});let remote=[];if(lr.ok)remote=(await lr.json()).filter(f=>f.name.endsWith('.json')).map(f=>f.name.slice(0,-5));else if(lr.status!==404)throw herr('LIST',lr.status);
+    const dl=JSON.parse(await kvGet('deleted')||'[]');for(const id of dl){if(remote.includes(id)){const g=await fetch(ghURL('data/projects/'+id+'.json'),{headers:ghH()});if(g.ok){const j=await g.json();await fetch(ghURL('data/projects/'+id+'.json'),{method:'DELETE',headers:ghH({'Content-Type':'application/json'}),body:JSON.stringify({message:'delete project',sha:j.sha})})}}}await kvSet('deleted','[]');
+    const ids=[...new Set([...LIST.map(x=>x.id),...remote])].filter(id=>!dl.includes(id));for(const id of ids)await syncProject(id);await kvSet('projects',JSON.stringify(LIST));
+    const ph=await syncPhotos();SY.last=Date.now();await kvSet('sync',JSON.stringify(SY));setSyncStatus('آخر مزامنة '+new Date().toLocaleTimeString('ar-SY',{hour:'2-digit',minute:'2-digit'}));if(manual)toast('تمت المزامنة'+(ph.n||ph.d?` (${ph.n} صورة رُفعت، ${ph.d} نُزّلت)`:''));if(view.name==='home')homeView()}
+  catch(e){const m=e.status===401?'مفتاح GitHub غير صالح أو منتهي':e.status===403?'المفتاح لا يملك صلاحية الكتابة على المستودع':e.status===404?'المستودع غير موجود أو المفتاح لا يصل إليه':'تعذر الاتصال بـ GitHub';setSyncStatus('تعذرت المزامنة: '+m);if(manual)toast(m)}
+  syncing=false}
+function autoSync(){if(!SY||!SY.token||!SY.auto)return;clearTimeout(autoT);autoT=setTimeout(()=>syncAll(false),45000)}
+function refreshView(){if(view.name==='plan')planView(true);else if(view.name==='room')roomView();else if(view.name==='cmp')cmpView();progress()}
+function syncView(){const s=SY||{repo:DEF_REPO,token:'',device:'',auto:true};main.innerHTML=`<button id="sback">→ رجوع</button><h2>المزامنة بين الهاتف والكمبيوتر</h2>
+  <p>تُحفظ المشاريع والصور في مستودعك الخاص على GitHub، فتظهر نفس البيانات على كل أجهزتك. العمل بدون إنترنت ممكن، والمزامنة تتم عند توفره.</p>
+  <details class="card" ${s.token?'':'open'}><summary>كيف أحصل على مفتاح GitHub (مرة واحدة)</summary><ol>
+   <li>افتح <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> وسجّل الدخول.</li>
+   <li>اكتب اسماً مثل "مقياس"، واختر مدة الصلاحية (سنة مثلاً).</li>
+   <li>في Repository access اختر Only select repositories ثم مستودع bashar-measure-app.</li>
+   <li>في Permissions ثم Repository permissions اجعل Contents على Read and write.</li>
+   <li>اضغط Generate token وانسخ المفتاح (يبدأ بـ github_pat_) والصقه هنا. استخدم نفس المفتاح على الهاتف والكمبيوتر.</li></ol></details>
+  <div class="card"><label class="f">المستودع (المالك/الاسم)<input type="text" id="srepo" value="${esc(s.repo)}" dir="ltr"></label>
+  <label class="f" style="margin-top:8px">مفتاح GitHub<input type="password" id="stok" value="${esc(s.token)}" dir="ltr" placeholder="github_pat_..."></label>
+  <label class="f" style="margin-top:8px">اسم هذا الجهاز<input type="text" id="sdev" value="${esc(s.device||(window.AndroidApp?'الهاتف':'الكمبيوتر'))}"></label>
+  <label class="chk"><input type="checkbox" id="sauto" ${s.auto!==false?'checked':''}>مزامنة تلقائية بعد التعديل</label>
+  <div class="row" style="margin-top:8px"><button class="pri" id="ssave">حفظ ومزامنة الآن</button>${SY?'<button id="soff" class="dng">إيقاف المزامنة</button>':''}</div>
+  <p class="mut" id="sst">${esc(SY&&SY.status||'')}</p></div>`;
+  $('#ssave').onclick=async()=>{SY={repo:$('#srepo').value.trim().replace(/^https:\/\/github.com\//,'').replace(/\/$/,''),token:$('#stok').value.trim(),device:$('#sdev').value.trim(),auto:$('#sauto').checked};if(!SY.token||!/^[^/]+\/[^/]+$/.test(SY.repo)){toast('أكمل المستودع والمفتاح');return}await kvSet('sync',JSON.stringify(SY));await syncAll(true);if(SY&&SY.status&&!/تعذرت/.test(SY.status))go('home')};
+  $('#sback').onclick=()=>go('home');const off=$('#soff');if(off)off.onclick=async()=>{if(!await ask('إيقاف المزامنة على هذا الجهاز؟ تبقى البيانات على الجهاز وعلى GitHub.'))return;SY=null;await kvDel('sync');go('home')}}
+
+/* ================= navigation ================= */
+function tabs(){const t=$('#tabs');const h=$('#home');if(!P||view.name==='home'||view.name==='sync'){t.innerHTML='';h.hidden=true;$('#ttl').firstChild.textContent='مقياس';progress();return}
+  h.hidden=false;$('#ttl').firstChild.textContent=P.name;const cur=view.name==='room'?'plan':view.name;
+  t.innerHTML=[['plan','المخطط'],['cmp','المقارنة'],['exp','تصدير']].map(([k,l])=>`<button data-go="${k}" aria-current="${cur===k}">${l}</button>`).join('');
+  t.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));progress()}
+function go(n){main.oninput=main.onchange=main.onclick=null;if(n!=='plan'){sel=null;selV=null;draft=[]}view={name:n};if(n==='home'||n==='sync'){P=null}tabs();
+  if(n==='home')homeView();else if(n==='sync')syncView();else if(n==='plan')planView(false);else if(n==='cmp')cmpView();else expView();window.scrollTo(0,0)}
+$('#home').onclick=()=>go('home');$('#syb').onclick=()=>SY&&SY.token?syncAll(true):go('sync');
+window.appBack=()=>{if(dlg.open){dlg.close();return true}if(view.name==='sync'){go('home');return true}if(view.name==='room'||view.name==='cmp'||view.name==='exp'){go('plan');return true}if(view.name==='plan'){if(editMode&&(tool!=='select'||sel)){tool='select';sel=null;draft=[];planView(true);return true}go('home');return true}return false};
+window.addEventListener('resize',()=>{if(VB&&$('#cv svg'))applyVB()});
+
+/* ================= start ================= */
+(async()=>{try{db=await idb()}catch(e){db=null;try{localStorage.setItem('bm:t','1')}catch(e2){storageOK=false}}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  try{LIST=JSON.parse(await kvGet('projects')||'[]')}catch(e){LIST=[]}
+  if(!LIST.length){const p=sampleProject();let old=null;try{old=JSON.parse(await kvGet('state')||'null')}catch(e){}if(!old){try{old=JSON.parse(localStorage.getItem('bashar-measure')||'null')}catch(e){}}
+    if(old&&old.rooms){p.meas=old.rooms;p.set=old.set||p.set}P=p;await saveNow();P=null}
+  await loadSync();go('home');if(SY&&SY.token)syncAll(false)})();
+window.addEventListener('online',()=>autoSync());
+try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>

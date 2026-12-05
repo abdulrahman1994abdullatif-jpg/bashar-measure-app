@@ -1,0 +1,23 @@
+{
+  "name": "miqyas-desktop",
+  "productName": "Miqyas",
+  "version": "1.0.0",
+  "description": "Miqyas: measure rooms on site and edit floor plans",
+  "main": "main.js",
+  "author": "Abdulrahman",
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "sy.miqyas.desktop",
+    "productName": "Miqyas",
+    "files": ["main.js", "index.html", "icon.png"],
+    "directories": { "output": "dist" },
+    "win": { "icon": "icon.png", "target": ["nsis", "portable"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Miqyas-Setup-${version}.${ext}", "shortcutName": "مقياس" },
+    "portable": { "artifactName": "Miqyas-Portable-${version}.${ext}" }
+  }
+}
