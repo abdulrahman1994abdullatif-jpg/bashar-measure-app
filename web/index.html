@@ -141,10 +141,10 @@ async function delPhoto(id){memPhotos.delete(id);if(db){try{await tx('photos','r
 
 /* ================= projects ================= */
 let LIST=[];let P=null;let saveT=null;
-function newProject(name){return{id:uid('j'),name,v:2,bg:{kind:'none',layers:[],texts:[]},rooms:[],walls:[],openings:[],meas:{},set:{legA:60,legB:80,wallT:15}}}
+function newProject(name){return{id:uid('j'),name,v:2,bg:{kind:'none',layers:[],texts:[]},rooms:[],walls:[],openings:[],cols:[],meas:{},set:{legA:60,legB:80,wallT:15}}}
 function save(){if(!P)return;clearTimeout(saveT);saveT=setTimeout(saveNow,300)}
 async function saveNow(){if(!P)return;await kvSet('proj:'+P.id,JSON.stringify(P));const e=LIST.find(x=>x.id===P.id);const meta={id:P.id,name:P.name,updated:Date.now(),rooms:P.rooms.length};if(e)Object.assign(e,meta);else LIST.unshift(meta);await kvSet('projects',JSON.stringify(LIST));progress();autoSync()}
-async function openProject(id){const s=await kvGet('proj:'+id);if(!s){toast('تعذر فتح المشروع');return}P=JSON.parse(s);P.set=P.set||{legA:60,legB:80};P.meas=P.meas||{};P.walls=P.walls||[];P.openings=P.openings||[];prepBg();undoStack=[];go('plan')}
+async function openProject(id){const s=await kvGet('proj:'+id);if(!s){toast('تعذر فتح المشروع');return}P=JSON.parse(s);P.set=P.set||{legA:60,legB:80};P.meas=P.meas||{};P.walls=P.walls||[];P.openings=P.openings||[];P.cols=P.cols||[];prepBg();undoStack=[];go('plan')}
 function projPhotos(p){const ids=[];Object.values(p.meas||{}).forEach(m=>{Object.values(m.walls||{}).forEach(w=>ids.push(...(w.photos||[])));ids.push(...(m.photos||[]));(m.items||[]).forEach(it=>ids.push(...(it.photos||[])))});if(p.bg&&p.bg.img)ids.push(p.bg.img.pid);return ids}
 
 /* ================= model helpers ================= */
@@ -229,14 +229,16 @@ async function importDXF(file){let buf=await file.arrayBuffer();let text=new Tex
    <p class="mut">عرض الرسم ${Math.round(span)} وحدة. إذا كانت الشقة بعرض 15 م مثلاً فالوحدة الصحيحة تعطي 1500 سم.</p>
    <label class="f">اسم المشروع<input type="text" id="dn2" value="${esc(file.name.replace(/\.dxf$/i,''))}"></label>
    <h3>الطبقات الظاهرة</h3><div>${names.map(n=>`<label class="lay"><input type="checkbox" data-l="${esc(n)}" ${skip.test(n)?'':'checked'} style="width:22px;height:22px"><span style="flex:1">${esc(n)}</span><span class="mut">${cnt(n)}</span></label>`).join('')}</div>
+   <label class="lay"><input type="checkbox" id="dauto" checked style="width:22px;height:22px"><span style="flex:1">تعرّف تلقائياً على الغرف والجدران والأبواب والنوافذ والأعمدة</span></label>
    <h3>حدود الغرف (اختياري)</h3><label class="f">طبقة فيها خطوط مغلقة تمثل الغرف<select id="dr"><option value="">لا يوجد، سأرسم الغرف بنفسي</option>${names.filter(n=>geo.layers[n].closed.length).map(n=>`<option value="${esc(n)}" ${roomy.test(n)?'selected':''}>${esc(n)} (${geo.layers[n].closed.length})</option>`).join('')}</select></label>
    <div class="row" style="margin-top:12px"><button class="pri" id="dy">استيراد</button><button id="dn">إلغاء</button></div>`;
-  const r=await modal(html,d=>{$('#dy').onclick=()=>d({unit:$('#du').value,name:$('#dn2').value,on:[...dlg.querySelectorAll('[data-l]')].filter(c=>c.checked).map(c=>c.dataset.l),rooms:$('#dr').value});$('#dn').onclick=()=>d(null)});
+  const r=await modal(html,d=>{$('#dy').onclick=()=>d({unit:$('#du').value,name:$('#dn2').value,on:[...dlg.querySelectorAll('[data-l]')].filter(c=>c.checked).map(c=>c.dataset.l),rooms:$('#dr').value,auto:$('#dauto').checked});$('#dn').onclick=()=>d(null)});
   if(!r)return;const k=UNITS[r.unit];const pal=['#2b3035','#2f9fd6','#7a8590','#8e6bbf','#c0782a','#3a9a5b','#b04a6a','#5a6f8f'];
   const p=newProject(r.name||'مخطط');const sc=l=>l.map(v=>r1(v*k));
   p.bg={kind:'dxf',layers:names.map((n,j)=>({name:n,color:/wall|جدار/i.test(n)?'#2b3035':pal[j%pal.length],on:r.on.includes(n),lines:geo.layers[n].lines.map(sc)})),texts:geo.texts.map(t=>({x:r1(t.x*k),y:r1(t.y*k),t:t.t}))};
   if(r.rooms){geo.layers[r.rooms].closed.forEach((l,j)=>{const poly=[];for(let i=0;i<l.length;i+=2)poly.push([r1(l[i]*k),r1(l[i+1]*k)]);if(poly.length<3||Math.abs(area(poly))<5000)return;const np=normPoly(poly);p.rooms.push({id:uid('r'),name:textIn(np,p.bg.texts)||('غرفة '+(p.rooms.length+1)),poly:np})})}
-  P=p;prepBg();undoStack=[];await saveNow();editMode=!p.rooms.length;go('plan');fitView();toast(p.rooms.length?`استوردت ${p.rooms.length} غرفة`:'ارسم الغرف بلمس زواياها')}
+  let det=null;if(!p.rooms.length&&r.auto){toast('جارٍ التعرف على المخطط...');await new Promise(z=>setTimeout(z,30));try{det=autoDetect(p.bg.layers,p.bg.texts)}catch(e){console.error(e)}if(det&&det.rooms.length)applyDetect(p,det);else det=null}
+  P=p;prepBg();undoStack=[];await saveNow();editMode=!p.rooms.length;go('plan');fitView();toast(det?`تعرفت على ${det.rooms.length} غرفة و${det.walls.length} جدار و${det.openings.length} فتحة و${det.cols.length} عمود`:p.rooms.length?`استوردت ${p.rooms.length} غرفة`:'لم أتعرف على الغرف تلقائياً. ارسمها بلمس زواياها')}
 function inPoly(pt,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
 function textIn(poly,texts){const t=(texts||[]).filter(t=>inPoly([t.x,t.y],poly)&&!/^[\d.,\s]+(m²|m2|م²)?$/.test(t.t));return t.length?t[0].t.slice(0,40):''}
 async function importImage(file){let blob;try{blob=await shrink(file,2600,0.8)}catch(e){toast('تعذر قراءة الصورة');return}const bmp=await createImageBitmap(blob);const name=await askText('اسم المشروع',file.name.replace(/\.[^.]+$/,''));if(name==null)return;
@@ -244,7 +246,7 @@ async function importImage(file){let blob;try{blob=await shrink(file,2600,0.8)}c
   P=p;prepBg();undoStack=[];await saveNow();editMode=true;tool='calib';go('plan');fitView();toast('عايِر المقياس: المس طرفي بُعد معروف في الصورة')}
 
 /* ================= viewer (pan / zoom / tap) ================= */
-let VB=null;let SK=null,selE=null,SKRAW=null;let editMode=false,tool='select',sel=null,selV=null,selW=null,selO=null,draft=[],calPts=[],measPts=[],showReal=true,showPlan=true,showDims=false,undoStack=[],redoStack=[],hover=null,ortho=true;
+let VB=null;let selC=null;let SK=null,selE=null,SKRAW=null;let editMode=false,tool='select',sel=null,selV=null,selW=null,selO=null,draft=[],calPts=[],measPts=[],showReal=true,showPlan=true,showDims=false,undoStack=[],redoStack=[],hover=null,ortho=true;
 const GRID=5;
 function contentExt(){let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;const add=([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)};P.rooms.forEach(r=>r.poly.forEach(add));(P.walls||[]).forEach(w=>{add(w.a);add(w.b)});return x0<x1?[x0,y0,x1,y1]:BG.ext}
 function fitView(){const e=view.name==='cmp'||P.rooms.length+(P.walls||[]).length>1?contentExt():BG.ext,svg=$('#cv svg');const w=Math.max(100,e[2]-e[0]),h=Math.max(100,e[3]-e[1]);const m=Math.max(w,h)*0.06+20;const box=svg?svg.getBoundingClientRect():{width:360,height:500};const ar=box.width/Math.max(1,box.height);let W=w+2*m,H=h+2*m;if(W/H<ar)W=H*ar;else H=W/ar;VB=[(e[0]+e[2])/2-W/2,-(e[1]+e[3])/2-H/2,W,H];applyVB()}
@@ -292,7 +294,7 @@ function opSvg(o,u,isSel){const g=opGeom(o);if(!g)return'';const{P1,P2,nx,ny,ux,
 function dimLabel(a,b,u,col,off){const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];const L=dist(a,b)||1;const nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L;const p=[m[0]+nx*off,m[1]+ny*off];return`<text x="${p[0]}" y="${-p[1]}" text-anchor="middle" dominant-baseline="middle" font-size="${u*11}" fill="${col}" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" direction="ltr">${Math.round(L)}</text>`}
 function drawFg(){const g=$('#fg');if(!g||!P)return;const u=wpp();let s='';const fs=u*13;const walls=P.walls||[],ops=P.openings||[];
   const label=(r,extra)=>{const c=centroid(r.poly);const xs=r.poly.map(p=>p[0]);const wpx=(Math.max(...xs)-Math.min(...xs))/u;const f=wpx>r.name.length*8?fs:wpx>r.name.length*5?fs*.7:0;if(!f)return'';return`<text x="${c[0]}" y="${-c[1]}" text-anchor="middle" font-size="${f}" font-weight="700" fill="var(--ink)" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" style="pointer-events:none">${esc(r.name)}</text>`+(extra?extra(c,f):'')};
-  const wallsSvg=op=>walls.map(w=>`<polygon points="${wallPoly(w).map(S).join(' ')}" fill="var(--wall)" opacity="${op}" stroke="${selW===w.id?'var(--bad)':'none'}" stroke-width="${u*3}"/>`).join('')+ops.map(o=>opSvg(o,u,selO===o.id)).join('');
+  const wallsSvg=op=>walls.map(w=>`<polygon points="${wallPoly(w).map(S).join(' ')}" fill="var(--wall)" opacity="${op}" stroke="${selW===w.id?'var(--bad)':'none'}" stroke-width="${u*3}"/>`).join('')+ops.map(o=>opSvg(o,u,selO===o.id)).join('')+colsSvg(u,op);
   if(view.name==='cmp'){s+=wallsSvg(.35);P.rooms.forEach(r=>{const pts=r.poly.map(S).join(' ');if(showPlan)s+=`<polygon points="${pts}" fill="none" stroke="var(--ink)" stroke-width="${u*2}" stroke-dasharray="${u*6} ${u*4}"/>`;
       const ab=showReal&&asBuilt(r.id);if(ab){s+=`<polyline points="${ab.pts.concat([ab.pts[0]]).map(S).join(' ')}" fill="color-mix(in srgb,var(--real) 12%,transparent)" stroke="var(--real)" stroke-width="${u*2.5}"/>`;if(ab.gap>1)s+=`<circle cx="${ab.pts[0][0]}" cy="${-ab.pts[0][1]}" r="${u*7}" fill="none" stroke="var(--bad)" stroke-width="${u*2}"/>`}
       s+=label(r,(c,f)=>{if(!ab)return'';const d=ab.area-Math.abs(area(r.poly))/1e4;return`<text x="${c[0]}" y="${-c[1]+f*1.3}" text-anchor="middle" font-size="${f*.85}" fill="${Math.abs(d)<0.1?'var(--ok)':Math.abs(d)<0.3?'var(--warn)':'var(--bad)'}" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" direction="ltr">${d>=0?'+':''}${d.toFixed(2)} م²</text>`})});g.innerHTML=s;return}
@@ -324,8 +326,8 @@ function pickOpening(pt,tol){let best=null,bd=tol;(P.openings||[]).forEach(o=>{c
 function pickEdge(pt,tol){let best=null,bd=tol;P.rooms.forEach(r=>{const n=r.poly.length;for(let i=0;i<n;i++){const s=segInfo(pt,r.poly[i],r.poly[(i+1)%n]);if(s.d<bd){bd=s.d;best={r,i,s}}}});return best}
 
 /* ================= plan screen ================= */
-function snapshot(){return JSON.stringify({rooms:P.rooms,walls:P.walls||[],openings:P.openings||[],img:P.bg.img||null,hidden:(P.bg.layers||[]).map(l=>l.hidden||[])})}
-function restore(s){const o=JSON.parse(s);P.rooms=o.rooms;P.walls=o.walls;P.openings=o.openings;if(o.img)P.bg.img=o.img;(P.bg.layers||[]).forEach((l,i)=>l.hidden=o.hidden[i]||[]);if(sel&&!RB(sel))sel=null;if(selW&&!P.walls.find(w=>w.id===selW))selW=null;if(selO&&!P.openings.find(x=>x.id===selO))selO=null;selV=null;selE=null;SK=null;prepBg();save();planView(true)}
+function snapshot(){return JSON.stringify({rooms:P.rooms,walls:P.walls||[],openings:P.openings||[],cols:P.cols||[],img:P.bg.img||null,hidden:(P.bg.layers||[]).map(l=>l.hidden||[])})}
+function restore(s){const o=JSON.parse(s);P.rooms=o.rooms;P.walls=o.walls;P.openings=o.openings;P.cols=o.cols||[];if(selC&&!P.cols.find(c=>c.id===selC))selC=null;if(o.img)P.bg.img=o.img;(P.bg.layers||[]).forEach((l,i)=>l.hidden=o.hidden[i]||[]);if(sel&&!RB(sel))sel=null;if(selW&&!P.walls.find(w=>w.id===selW))selW=null;if(selO&&!P.openings.find(x=>x.id===selO))selO=null;selV=null;selE=null;SK=null;prepBg();save();planView(true)}
 function pushUndo(){undoStack.push(snapshot());redoStack=[];if(undoStack.length>80)undoStack.shift()}
 function undo(){const s=undoStack.pop();if(!s){toast('لا شيء للتراجع');return}redoStack.push(snapshot());restore(s)}
 function redo(){const s=redoStack.pop();if(!s){toast('لا شيء للإعادة');return}undoStack.push(snapshot());restore(s)}
@@ -334,10 +336,11 @@ function snapAll(pt,tol,skipRoom,skipWall){let p=snapPt(pt,tol,skipRoom);let bd=
 function place(pt,prev){let p=snapAll(pt,snapTol());if(p){p=[r1(p[0]),r1(p[1])];if(prev&&ortho){if(Math.abs(p[0]-prev[0])>Math.abs(p[1]-prev[1]))p[1]=prev[1];else p[0]=prev[0]}p.snap=true;return p}p=pt.slice();if(prev&&ortho){const dx=Math.abs(p[0]-prev[0]),dy=Math.abs(p[1]-prev[1]);if(dx>dy)p[1]=prev[1];else p[0]=prev[0]}
   const g=v=>Math.round(v/GRID)*GRID;return[prev&&ortho&&p[1]===prev[1]?g(p[0]):g(p[0]),prev&&ortho&&p[0]===prev[0]?g(p[1]):g(p[1])].map((v,i)=>prev&&ortho&&(i===1?p[1]===prev[1]:p[0]===prev[0])?r1(p[i]):v)}
 const TOOLS=[['select','✋','تحديد','V'],['wall','▬','جدار','W'],['rect','▭','غرفة','R'],['door','◜','باب','D'],['win','▤','نافذة','N'],['erase','✕','حذف','E']];
-const MORE=[['poly','⬠','غرفة بالنقاط','P'],['measure','📏','قياس مسافة','M']];
+const MORE=[['col','■','عمود','C'],['poly','⬠','غرفة بالنقاط','P'],['measure','📏','قياس مسافة','M']];
 let moreOpen=false;const COARSE=matchMedia('(pointer:coarse)').matches;
 const arrowsHtml=()=>`<div class="row" style="align-items:flex-end"><label class="f">الطول (سم)<input type="number" id="nl" class="w7" inputmode="decimal" placeholder="مثلاً 350"></label><div class="arrows"><span></span><button data-dir="0,1" aria-label="أعلى">↑</button><span></span><button data-dir="-1,0" aria-label="يسار">←</button><button data-dir="0,-1" aria-label="أسفل">↓</button><button data-dir="1,0" aria-label="يمين">→</button></div></div>`;
 function toolTip(){const wt=WT();switch(tool){
+  case'col':return`<p class="etip">المس مكان العمود. يمكنك تعديل مقاسه بعد وضعه.</p>`;
   case'wall':return`<p class="etip">${draft.length?'المس نهاية الجدار، أو اكتب الطول واضغط سهم الاتجاه.':'ارسم الجدار بإصبعك كما تريد (خط أو شكل مغلق) وسأحوله لجدار مستقيم وأسألك عن أبعاده. أو المس نقطتين.'}</p><div class="row"><label class="f">السماكة<input type="number" id="wt" class="w5" inputmode="decimal" value="${wt}"></label>${draft.length?arrowsHtml()+'<button id="wfin">إنهاء</button>':''}</div>`;
   case'poly':return`<p class="etip">${draft.length?'المس الزاوية التالية، أو اكتب الطول واضغط سهم الاتجاه. المس النقطة الأولى للإغلاق.':'المس أول زاوية في الغرفة.'}</p>${draft.length?arrowsHtml():''}<div class="row"><button class="pri" id="pfin" ${draft.length<3?'disabled':''}>إغلاق الغرفة (${draft.length})</button><button id="pback" ${draft.length?'':'disabled'}>حذف آخر نقطة</button><button id="pcan">إلغاء</button></div>`;
   case'rect':return`<p class="etip">اسحب بإصبعك من زاوية إلى الزاوية المقابلة، أو المس زاويتين. أو اكتب الأبعاد ثم المس مكانها.</p><div class="row"><label class="f">العرض<input type="number" id="rw" class="w7" inputmode="decimal"></label><label class="f">العمق<input type="number" id="rh" class="w7" inputmode="decimal"></label></div>`;
@@ -358,7 +361,8 @@ function planView(keep){const firstTime=!VB||!keep;
    ${toolsHtml}
    <div class="split"><div><div class="cv" id="cv"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="المخطط"><g id="bg"></g><g id="fg"></g></svg>${editMode?`<div class="eopt">${toolTip()}</div>`:''}${editMode?'<div class="fab"><button id="und" title="تراجع Ctrl+Z" aria-label="تراجع">↶</button><button id="red" title="إعادة Ctrl+Y" aria-label="إعادة">↷</button><button id="zf2" aria-label="ملء الشاشة">⤢</button></div>':''}</div></div>
    <div class="side"><div id="selp"></div>
-   ${editMode&&!sel&&!selW&&!selO?`<p class="mut">${P.rooms.length} غرفة · ${(P.walls||[]).length} جدار · ${(P.openings||[]).length} فتحة</p>`:''}
+   ${editMode&&!sel&&!selW&&!selO&&!selC&&!selE&&!SK?`<p class="mut">${P.rooms.length} غرفة · ${(P.walls||[]).length} جدار · ${(P.openings||[]).length} فتحة · ${(P.cols||[]).length} عمود</p>`:''}
+   ${(P.bg.layers||[]).length&&(editMode?!sel&&!selW&&!selO&&!selC&&!selE&&!SK:!P.rooms.length)?`<button id="autod" ${P.rooms.length?'':'class="pri"'} style="margin:6px 0;white-space:normal;max-width:100%;text-align:start">🔍 تعرّف تلقائياً على الغرف والجدران والأعمدة من ملف الأوتوكاد</button>`:''}
    ${editMode?'':`<p class="tip">${P.rooms.length?'المس أي غرفة لتبدأ قياسها.':'لا توجد غرف بعد. اضغط "تحرير المخطط" وارسم الغرف.'}</p>
    <h3>الغرف</h3><div class="list">${P.rooms.map(r=>{const st=roomStatus(r.id),n=r.poly.length,d=measured(r.id);return`<button class="ritem" data-room="${r.id}"><span>${esc(r.name)}</span><span class="badge b-${st==='part'||st==='none'?'none':st}">${d} / ${n}</span></button>`}).join('')}</div>`}</div></div>`;
   if(firstTime)fitView();else applyVB();drawBg();bindPlan();selPanel()}
@@ -372,27 +376,148 @@ function bindPlan(){
   const pf=$('#pfin');if(pf)pf.onclick=finishPoly;const pb=$('#pback');if(pb)pb.onclick=()=>{draft.pop();planView(true)};const pc=$('#pcan');if(pc)pc.onclick=()=>{draft=[];planView(true)};
   const wt=$('#wt');if(wt)wt.onchange=()=>{const v=num(wt.value);if(v>0){P.set.wallT=v;save()}};const wf=$('#wfin');if(wf)wf.onclick=()=>{draft=[];planView(true)};
   const ow=$('#ow');if(ow)ow.onchange=()=>{const v=num(ow.value);if(v>0){if(tool==='door')P.set.doorW=v;else P.set.winW=v;save()}};
+  const ad=$('#autod');if(ad)ad.onclick=runAutoDetect;
   attachViewer({
     hover:pt=>{if(!editMode||!['wall','poly','rect','measure','door','win'].includes(tool)){if(hover){hover=null;drawFg()}return}hover=place(pt,draft[draft.length-1]);drawFg()},
     down:pt=>{if(editMode&&tool==='wall'){SKRAW=[pt];return{k:'sketch'}}if(editMode&&tool==='rect'&&!num($('#rw')?.value)){const p=place(pt);return{k:'rect',a:p}}if(!editMode||tool!=='select')return null;const u=wpp();
+      if(selC){const c=(P.cols||[]).find(x=>x.id===selC);if(c&&pickCol(pt,u*14)===c){pushUndo();return{k:'col',c,start:pt,c0:c.c.slice()}}}
       if(selE){const g=edgeGeom(selE);if(g&&segInfo(pt,g.a,g.b).d<u*24){pushUndo();return{k:'edge',start:pt,done:0,links:edgeLinked?edgeLinks(selE):null}}}
       if(selO){const o=P.openings.find(x=>x.id===selO);const g=o&&opGeom(o);if(g&&segInfo(pt,g.P1,g.P2).d<g.t/2+u*16){pushUndo();return{k:'op',o,off:segInfo(pt,g.h.a,g.h.b).tc*g.L-o.at}}}
       if(selW){const w=P.walls.find(x=>x.id===selW);if(w){for(const k of['a','b'])if(dist(pt,w[k])<u*22){pushUndo();return{k:'we',w,end:k}}if(segInfo(pt,w.a,w.b).d<w.t/2+u*10){pushUndo();const lk=wallLinks(w);if(lk.edges.length||lk.ends.length)return{k:'wlk',w,lk,start:pt,done:0};return{k:'wall',w,start:pt,a:w.a.slice(),b:w.b.slice()}}}}
       if(!sel)return null;const r=RB(sel);if(!r)return null;
       for(let i=0;i<r.poly.length;i++)if(dist(pt,r.poly[i])<u*22){selV=i;pushUndo();return{k:'v',i}}
       if(inPoly(pt,r.poly)){pushUndo();return{k:'room',start:pt,orig:r.poly.map(p=>p.slice())}}return null},
-    move:(pt,d)=>{if(d.k==='sketch'){SKRAW.push(pt);drawFg();return}if(d.k==='wlk'){const want=Math.round(((pt[0]-d.start[0])*d.lk.nx+(pt[1]-d.start[1])*d.lk.ny)/GRID)*GRID;if(want!==d.done){moveWall(d.w,want-d.done,d.lk);d.done=want;drawFg()}return}if(d.k==='edge'){const g=edgeGeom(selE);if(!g)return;const want=Math.round(((pt[0]-d.start[0])*g.nx+(pt[1]-d.start[1])*g.ny)/GRID)*GRID;if(want!==d.done){moveEdge(selE,want-d.done,d.links);d.done=want;drawFg()}return}if(d.k==='rect'){draft=[d.a];hover=place(pt);drawFg();return}if(d.k==='op'){const g=opGeom(d.o);const t=segInfo(pt,g.h.a,g.h.b).tc*g.L-d.off;d.o.at=r1(Math.max(0,Math.min(g.L-d.o.w,Math.round(t))));drawFg();return}
+    move:(pt,d)=>{if(d.k==='col'){d.c.c=[r1(d.c0[0]+Math.round((pt[0]-d.start[0])/GRID)*GRID),r1(d.c0[1]+Math.round((pt[1]-d.start[1])/GRID)*GRID)];drawFg();return}if(d.k==='sketch'){SKRAW.push(pt);drawFg();return}if(d.k==='wlk'){const want=Math.round(((pt[0]-d.start[0])*d.lk.nx+(pt[1]-d.start[1])*d.lk.ny)/GRID)*GRID;if(want!==d.done){moveWall(d.w,want-d.done,d.lk);d.done=want;drawFg()}return}if(d.k==='edge'){const g=edgeGeom(selE);if(!g)return;const want=Math.round(((pt[0]-d.start[0])*g.nx+(pt[1]-d.start[1])*g.ny)/GRID)*GRID;if(want!==d.done){moveEdge(selE,want-d.done,d.links);d.done=want;drawFg()}return}if(d.k==='rect'){draft=[d.a];hover=place(pt);drawFg();return}if(d.k==='op'){const g=opGeom(d.o);const t=segInfo(pt,g.h.a,g.h.b).tc*g.L-d.off;d.o.at=r1(Math.max(0,Math.min(g.L-d.o.w,Math.round(t))));drawFg();return}
       if(d.k==='we'){const other=d.end==='a'?d.w.b:d.w.a;let p=snapAll(pt,snapTol(),null,d.w);if(!p){p=pt.slice();if(ortho){if(Math.abs(p[0]-other[0])>Math.abs(p[1]-other[1]))p[1]=other[1];else p[0]=other[0]}p=[Math.round(p[0]/GRID)*GRID,Math.round(p[1]/GRID)*GRID]}else p.snap=true;d.w[d.end]=[r1(p[0]),r1(p[1])];hover=p;drawFg();return}
       if(d.k==='wall'){const dx=Math.round((pt[0]-d.start[0])/GRID)*GRID,dy=Math.round((pt[1]-d.start[1])/GRID)*GRID;d.w.a=[d.a[0]+dx,d.a[1]+dy];d.w.b=[d.b[0]+dx,d.b[1]+dy];drawFg();return}
       const r=RB(sel);if(d.k==='v'){let p=snapAll(pt,snapTol(),r);if(p)p.snap=true;else p=[Math.round(pt[0]/GRID)*GRID,Math.round(pt[1]/GRID)*GRID];hover=p;r.poly[d.i]=[r1(p[0]),r1(p[1])];drawFg()}
       else{const dx=Math.round((pt[0]-d.start[0])/GRID)*GRID,dy=Math.round((pt[1]-d.start[1])/GRID)*GRID;r.poly=d.orig.map(p=>[r1(p[0]+dx),r1(p[1]+dy)]);drawFg()}},
-    up:d=>{if(d.k==='sketch'){const raw=SKRAW;SKRAW=null;const k=convertSketch(raw);if(!k){toast('الرسم قصير جداً، ارسم خطاً أطول');drawFg();return}draft=[];hover=null;clearSel();SK=k;drawFg();selPanel();return}if(d.k==='edge'||d.k==='wlk'){save();drawFg();selPanel();return}if(d.k==='rect'){const a=d.a,p=hover||a;draft=[];hover=null;if(Math.abs(a[0]-p[0])<10||Math.abs(a[1]-p[1])<10){toast('المستطيل صغير جداً');drawFg();return}addRoom([[a[0],a[1]],[p[0],a[1]],[p[0],p[1]],[a[0],p[1]]]);return}hover=null;if(d.k==='v'||d.k==='room'){const r=RB(sel);if(r)r.poly=normKeep(r.poly)}save();drawFg();selPanel()},
+    up:d=>{if(d.k==='sketch'){const raw=SKRAW;SKRAW=null;const k=convertSketch(raw);if(!k){toast('الرسم قصير جداً، ارسم خطاً أطول');drawFg();return}draft=[];hover=null;clearSel();SK=k;drawFg();selPanel();return}if(d.k==='edge'||d.k==='wlk'||d.k==='col'){save();drawFg();selPanel();return}if(d.k==='rect'){const a=d.a,p=hover||a;draft=[];hover=null;if(Math.abs(a[0]-p[0])<10||Math.abs(a[1]-p[1])<10){toast('المستطيل صغير جداً');drawFg();return}addRoom([[a[0],a[1]],[p[0],a[1]],[p[0],p[1]],[a[0],p[1]]]);return}hover=null;if(d.k==='v'||d.k==='room'){const r=RB(sel);if(r)r.poly=normKeep(r.poly)}save();drawFg();selPanel()},
     tap:pt=>tapPlan(pt)})}
 function numStep([dx,dy]){const last=draft[draft.length-1];const L=num($('#nl')?.value);if(!last){toast('المس نقطة البداية أولاً');return}if(!L||L<=0){toast('اكتب الطول أولاً');$('#nl')?.focus();return}
   const p=[r1(last[0]+dx*L),r1(last[1]+dy*L)];
   if(tool==='wall'){pushUndo();(P.walls=P.walls||[]).push({id:uid('w'),a:last.slice(),b:p,t:WT()});save();draft=[p];planView(true);return}
   if(tool==='poly'){if(draft.length>=3&&dist(p,draft[0])<1){finishPoly();return}draft.push(p);planView(true)}}
-function clearSel(){sel=null;selV=null;selW=null;selO=null;selE=null}
+function clearSel(){sel=null;selV=null;selW=null;selO=null;selE=null;selC=null}
+/* ---------- columns ---------- */
+const colPoly=c=>{const a=c.w/2,b=c.h/2;return[[c.c[0]-a,c.c[1]-b],[c.c[0]+a,c.c[1]-b],[c.c[0]+a,c.c[1]+b],[c.c[0]-a,c.c[1]+b]]};
+function pickCol(pt,tol){let best=null,bd=1e18;(P.cols||[]).forEach(c=>{const dx=Math.max(0,Math.abs(pt[0]-c.c[0])-c.w/2),dy=Math.max(0,Math.abs(pt[1]-c.c[1])-c.h/2);const d=Math.hypot(dx,dy);if(d<=tol&&d<bd){bd=d;best=c}});return best}
+const colsSvg=(u,op)=>(P.cols||[]).map(c=>`<polygon points="${colPoly(c).map(S).join(' ')}" fill="var(--ink)" opacity="${op}" stroke="${selC===c.id?'var(--bad)':'none'}" stroke-width="${u*4}"/>`).join('');
+function colPanel(box){const c=(P.cols||[]).find(x=>x.id===selC);if(!c){selC=null;box.innerHTML='';return}
+  box.innerHTML=`<div class="card"><button class="selx" aria-label="إغلاق" style="float:left;min-width:44px">×</button><h3 style="margin-top:0">عمود</h3>
+   <div class="grid"><label class="f">العرض (سم)<input type="number" inputmode="decimal" id="cw" value="${c.w}"></label><label class="f">العمق (سم)<input type="number" inputmode="decimal" id="ch" value="${c.h}"></label><label class="f">الخطوة (سم)<select id="cst">${[1,5,10,50].map(v=>`<option ${v===(P.set.colStep||5)?'selected':''}>${v}</option>`).join('')}</select></label></div>
+   <p class="mut">اسحب العمود بإصبعك، أو حرّكه بالأسهم.</p>
+   <div class="row" style="direction:ltr;margin-top:6px"><button data-cm="-1,0">←</button><button data-cm="0,1">↑</button><button data-cm="0,-1">↓</button><button data-cm="1,0">→</button></div>
+   <div class="row" style="margin-top:8px"><button id="crot">تدوير 90°</button><button id="cdup">نسخ</button><button id="cdel" class="dng">حذف</button></div></div>`;
+  const upd=f=>{pushUndo();f();save();drawFg();selPanel()};
+  $('#cw').onchange=e=>{const v=num(e.target.value);if(v>0)upd(()=>{c.w=v;P.set.colW=v})};$('#ch').onchange=e=>{const v=num(e.target.value);if(v>0)upd(()=>{c.h=v;P.set.colH=v})};
+  $('#cst').onchange=e=>{P.set.colStep=+e.target.value;save()};
+  box.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{const[dx,dy]=b.dataset.cm.split(',').map(Number);const st=P.set.colStep||5;upd(()=>{c.c=[r1(c.c[0]+dx*st),r1(c.c[1]+dy*st)]})});
+  $('#crot').onclick=()=>upd(()=>{const t=c.w;c.w=c.h;c.h=t});
+  $('#cdup').onclick=()=>{pushUndo();const d={id:uid('c'),c:[r1(c.c[0]+c.w+50),c.c[1]],w:c.w,h:c.h};P.cols.push(d);selC=d.id;save();drawFg();selPanel()};
+  $('#cdel').onclick=()=>{pushUndo();P.cols=P.cols.filter(x=>x!==c);clearSel();save();planView(true)}}
+async function runAutoDetect(){if(!P.bg.layers||!P.bg.layers.length){toast('لا يوجد ملف أوتوكاد في هذا المشروع');return}
+  if((P.rooms.length||(P.walls||[]).length)&&!await ask('سيستبدل هذا الغرف والجدران والفتحات والأعمدة الحالية بما يتعرف عليه من ملف الأوتوكاد. القياسات المسجلة للغرف الحالية ستُفصل عنها. متابعة؟'))return;
+  toast('جارٍ التعرف على المخطط...');await new Promise(r=>setTimeout(r,30));let R=null;try{R=autoDetect(P.bg.layers,P.bg.texts)}catch(e){console.error(e)}
+  if(!R||!R.rooms.length){toast('لم أستطع التعرف على الغرف. تأكد أن طبقة الجدران اسمها يحتوي WALL أو جدار');return}
+  pushUndo();applyDetect(P,R);clearSel();prepBg();save();planView(true);fitView();toast(`تعرفت على ${R.rooms.length} غرفة و${R.walls.length} جدار و${R.openings.length} فتحة و${R.cols.length} عمود`)}
+function applyDetect(p,R){p.rooms=R.rooms;p.walls=R.walls;p.openings=R.openings;p.cols=R.cols;const wt=R.walls.map(w=>w.t).sort((a,b)=>a-b);if(wt.length)p.set.wallT=wt[Math.floor(wt.length/2)];
+  (p.bg.layers||[]).forEach(L=>{if(/col|عمود|door|باب|glaz|win|نافذ|شباك/i.test(L.name))L.on=false;else if(/wall|جدار|حائط/i.test(L.name))L.color='#c4cad0'})}
+/* ---------- auto-detect rooms / walls / openings from plan lines ---------- */
+function autoDetect(layers,texts){
+  const rx={wall:/wall|جدار|حائط|حوائط/i,col:/col|عمود|اعمدة|أعمدة/i,glaz:/glaz|win|نافذ|شباك|شبابيك/i,door:/door|باب|ابواب|أبواب/i,skip:/dim|text|anno|patt|hatch|title|ttlb|note|grid|axis|defpoints|frame|sect|levl|fixt|furn|stair|strs|بعد|ابعاد|نص|اثاث|درج/i};
+  const kind=n=>rx.door.test(n)?'door':rx.glaz.test(n)?'glaz':rx.col.test(n)?'col':rx.wall.test(n)&&!rx.skip.test(n)?'wall':rx.skip.test(n)?'skip':'other';
+  const segs={wall:[],glaz:[],door:[]},doorPl=[],colPl=[];let anyWall=false;
+  layers.forEach(L=>{const k=kind(L.name);if(k==='wall')anyWall=true});
+  layers.forEach(L=>{let k=kind(L.name);if(k==='other')k=anyWall?'skip':'wall';const isCol=k==='col';if(k==='col')k='wall';if(k==='skip')return;const hid=new Set(L.hidden||[]);
+    L.lines.forEach((l,li)=>{if(hid.has(li))return;if(k==='door'){doorPl.push(l);return}if(isCol)colPl.push(l);for(let i=0;i+3<l.length;i+=2)segs[k].push([l[i],l[i+1],l[i+2],l[i+3]])})});
+  if(!segs.wall.length)return null;
+  let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;segs.wall.concat(segs.glaz).forEach(s=>{x0=Math.min(x0,s[0],s[2]);x1=Math.max(x1,s[0],s[2]);y0=Math.min(y0,s[1],s[3]);y1=Math.max(y1,s[1],s[3])});
+  x0-=60;y0-=60;x1+=60;y1+=60;let c=2.5;while((x1-x0)*(y1-y0)/(c*c)>4e6)c*=1.5;const W=Math.ceil((x1-x0)/c)+1,H=Math.ceil((y1-y0)/c)+1;
+  const ix=x=>Math.round((x-x0)/c),iy=y=>Math.round((y-y0)/c);
+  const wallG=new Uint8Array(W*H);
+  const draw=(G,s)=>{const L=Math.hypot(s[2]-s[0],s[3]-s[1]);const n=Math.max(1,Math.ceil(L/(c*.5)));for(let j=0;j<=n;j++){const x=ix(s[0]+(s[2]-s[0])*j/n),y=iy(s[1]+(s[3]-s[1])*j/n);if(x>=0&&y>=0&&x<W&&y<H)G[y*W+x]=1}};
+  segs.wall.forEach(s=>draw(wallG,s));segs.glaz.forEach(s=>draw(wallG,s));
+  const isW=(x,y)=>{const a=ix(x),b=iy(y);if(a<0||b<0||a>=W||b>=H)return false;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=a+dx,Y=b+dy;if(X>=0&&Y>=0&&X<W&&Y<H&&wallG[Y*W+X])return true}return false};
+  // doors from arcs
+  const doors=[];doorPl.forEach(l=>{const n=l.length/2;if(n<5)return;const p=i=>[l[2*i],l[2*i+1]];const A=p(0),B=p(Math.floor(n/2)),C=p(n-1);
+    const d=2*(A[0]*(B[1]-C[1])+B[0]*(C[1]-A[1])+C[0]*(A[1]-B[1]));if(Math.abs(d)<1e-6)return;const a2=A[0]*A[0]+A[1]*A[1],b2=B[0]*B[0]+B[1]*B[1],c2=C[0]*C[0]+C[1]*C[1];
+    const O=[(a2*(B[1]-C[1])+b2*(C[1]-A[1])+c2*(A[1]-B[1]))/d,(a2*(C[0]-B[0])+b2*(A[0]-C[0])+c2*(B[0]-A[0]))/d];const r=dist(O,A);if(r<45||r>200)return;
+    for(let i=0;i<n;i++)if(Math.abs(dist(O,p(i))-r)>r*.04)return;
+    const score=E=>{const ux=(E[0]-O[0])/r,uy=(E[1]-O[1])/r;let s=0;for(const k of[8,15,25]){if(isW(E[0]+ux*k,E[1]+uy*k))s++;if(isW(O[0]-ux*k,O[1]-uy*k))s++}return s};
+    const sa=score(A),sc=score(C);if(Math.max(sa,sc)<2)return;const X=sa>=sc?A:C,Lf=sa>=sc?C:A;if(doors.some(q=>dist(q.O,O)<10))return;doors.push({O,X,Lf,r})});
+  const G=wallG.slice();doors.forEach(d=>draw(G,[d.O[0],d.O[1],d.X[0],d.X[1]]));
+  // distance transform (chamfer) of free space
+  const D=new Float32Array(W*H);for(let i=0;i<W*H;i++)D[i]=G[i]?0:1e9;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!D[i])continue;let v=D[i];if(x>0)v=Math.min(v,D[i-1]+1);if(y>0){v=Math.min(v,D[i-W]+1);if(x>0)v=Math.min(v,D[i-W-1]+1.414);if(x<W-1)v=Math.min(v,D[i-W+1]+1.414)}D[i]=v}
+  for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;if(!D[i])continue;let v=D[i];if(x<W-1)v=Math.min(v,D[i+1]+1);if(y<H-1){v=Math.min(v,D[i+W]+1);if(x<W-1)v=Math.min(v,D[i+W+1]+1.414);if(x>0)v=Math.min(v,D[i+W-1]+1.414)}D[i]=v}
+  // components
+  const lab=new Int32Array(W*H).fill(-1);const comps=[];const q=new Int32Array(W*H);
+  for(let s=0;s<W*H;s++){if(G[s]||lab[s]>=0)continue;const id=comps.length;let h=0,t=0;q[t++]=s;lab[s]=id;let cnt=0,edge=false,md=0;
+    while(h<t){const i=q[h++];cnt++;const x=i%W,y=(i-x)/W;if(x===0||y===0||x===W-1||y===H-1)edge=true;if(D[i]>md)md=D[i];
+      if(x>0&&!G[i-1]&&lab[i-1]<0){lab[i-1]=id;q[t++]=i-1}if(x<W-1&&!G[i+1]&&lab[i+1]<0){lab[i+1]=id;q[t++]=i+1}if(y>0&&!G[i-W]&&lab[i-W]<0){lab[i-W]=id;q[t++]=i-W}if(y<H-1&&!G[i+W]&&lab[i+W]<0){lab[i+W]=id;q[t++]=i+W}}
+    comps.push({id,cnt,edge,md:md*c})}
+  // wall coordinate sets for snapping
+  const xsV=[],ysH=[];segs.wall.concat(segs.glaz).forEach(s=>{const L=Math.hypot(s[2]-s[0],s[3]-s[1]);if(L<5)return;if(Math.abs(s[0]-s[2])<.5)xsV.push((s[0]+s[2])/2);else if(Math.abs(s[1]-s[3])<.5)ysH.push((s[1]+s[3])/2)});
+  const snapC=(v,arr)=>{let b=v,bd=c*2.2;for(const a of arr){const d=Math.abs(a-v);if(d<bd){bd=d;b=a}}return b};
+  const rooms=[];
+  comps.forEach(cp=>{if(cp.edge||cp.cnt*c*c<12000||cp.md<35)return;
+    // boundary edges on cell corners
+    const id=cp.id;const inC=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&lab[y*W+x]===id;const next=new Map();
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(lab[y*W+x]!==id)continue;
+      if(!inC(x,y-1))next.set(x+','+y,[x+1,y]);if(!inC(x+1,y))next.set((x+1)+','+y,[x+1,y+1]);if(!inC(x,y+1))next.set((x+1)+','+(y+1),[x,y+1]);if(!inC(x-1,y))next.set(x+','+(y+1),[x,y])}
+    let best=null;const seen=new Set();for(const k of next.keys()){if(seen.has(k))continue;const loop=[];let cur=k;let g=0;while(!seen.has(cur)&&g++<1e6){seen.add(cur);const[a,b]=cur.split(',').map(Number);loop.push([a,b]);const nx=next.get(cur);if(!nx)break;cur=nx[0]+','+nx[1]}
+      if(!best||Math.abs(area(loop))>Math.abs(area(best)))best=loop}
+    if(!best||best.length<4)return;let pts=best.map(([a,b])=>[x0+(a-.5)*c,y0+(b-.5)*c]);pts.push(pts[0]);
+    let sp=rdpPts(pts,c*1.6);sp.pop();if(sp.length<3)return;
+    // orthogonalize
+    const n=sp.length;const ed=sp.map((a,i)=>{const b=sp[(i+1)%n];const dx=b[0]-a[0],dy=b[1]-a[1];const ang=Math.abs(Math.atan2(dy,dx))*180/Math.PI;const t=ang<10||ang>170?'H':Math.abs(ang-90)<10?'V':'D';return{a,b,t,v:t==='H'?snapC((a[1]+b[1])/2,ysH):t==='V'?snapC((a[0]+b[0])/2,xsV):0}});
+    const poly=[];for(let i=0;i<n;i++){const e1=ed[(i-1+n)%n],e2=ed[i];let p;
+      if(e1.t==='H'&&e2.t==='V')p=[e2.v,e1.v];else if(e1.t==='V'&&e2.t==='H')p=[e1.v,e2.v];else if(e2.t==='H')p=[sp[i][0],e2.v];else if(e2.t==='V')p=[e2.v,sp[i][1]];else if(e1.t==='H')p=[sp[i][0],e1.v];else if(e1.t==='V')p=[e1.v,sp[i][1]];else p=sp[i];
+      p=[r1(p[0]),r1(p[1])];if(!poly.length||dist(poly[poly.length-1],p)>1)poly.push(p)}
+    if(poly.length>2&&dist(poly[0],poly[poly.length-1])<1)poly.pop();
+    // drop collinear
+    const cl=poly.filter((p,i)=>{const a=poly[(i-1+poly.length)%poly.length],b=poly[(i+1)%poly.length];return Math.abs((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))>1e-3*dist(a,b)*Math.max(1,dist(a,p))});
+    const cl2=denotch(cl);if(cl2.length<3||Math.abs(area(cl2))<10000)return;const np=normPoly(cl2);
+    rooms.push({id:uid('r'),name:textIn(np,texts)||'',poly:np})});
+  rooms.forEach((r,i)=>{if(!r.name)r.name='غرفة '+(i+1)});
+  // walls from room edges
+  const walls=[];const thick=(p,nx,ny)=>{let k=0;while(k<c*3&&!isWg(p[0]+nx*k,p[1]+ny*k))k+=c*.5;if(k>=c*3)return 0;let s=k;while(k<80&&(isWg(p[0]+nx*k,p[1]+ny*k)||isWg(p[0]+nx*(k+c*1.5),p[1]+ny*(k+c*1.5))))k+=c*.5;return k};
+  const isWg=(x,y)=>{const a=ix(x),b=iy(y);return a>=0&&b>=0&&a<W&&b<H&&!!wallG[b*W+a]};
+  const fillT=(p,nx,ny)=>{// thickness = distance from edge across wall mass to free space (other room or outside)
+    let k=0;while(k<c*3&&!isWg(p[0]+nx*k,p[1]+ny*k))k+=c*.5;if(k>=c*3)return 0;// first line
+    // walk until lab says free cell of another component or outside
+    let j=k;while(j<90){const a=ix(p[0]+nx*j),b=iy(p[1]+ny*j);if(a<0||b<0||a>=W||b>=H)break;const L=lab[b*W+a];if(L>=0&&!G[b*W+a]&&j>k+c*2){const cp=comps[L];if(cp.edge||cp.md>=35||cp.cnt*c*c>=12000)break}j+=c*.5}return j<90?j:0};
+  rooms.forEach(r=>{const n=r.poly.length;for(let i=0;i<n;i++){const a=r.poly[i],b=r.poly[(i+1)%n];const L=dist(a,b);if(L<10)continue;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,nx=-uy,ny=ux;
+    const ts=[];for(const f of[.15,.3,.5,.7,.85]){const p=[a[0]+ux*L*f,a[1]+uy*L*f];const t=fillT(p,nx,ny);if(t>=5)ts.push(t)}if(ts.length<2)continue;ts.sort((x,y)=>x-y);let t=Math.round(ts[Math.floor(ts.length/2)]);if(t<5||t>70)continue;
+    const pv=r.poly[(i-1+n)%n],nv=r.poly[(i+2)%n];const cvx=(p,q,s)=>((q[0]-p[0])*(s[1]-q[1])-(q[1]-p[1])*(s[0]-q[0]))<0;
+    const ea=cvx(pv,a,b)?t:0,eb=cvx(a,b,nv)?t:0;
+    const w={a:[r1(a[0]+nx*t/2-ux*ea),r1(a[1]+ny*t/2-uy*ea)],b:[r1(b[0]+nx*t/2+ux*eb),r1(b[1]+ny*t/2+uy*eb)],t};addWall(walls,w)}});
+  // openings
+  const ops=[];const host=(P1,P2,tol)=>{let best=null,bd=1e9;walls.forEach(w=>{const L=dist(w.a,w.b)||1;const ux=(w.b[0]-w.a[0])/L,uy=(w.b[1]-w.a[1])/L;const dx=P2[0]-P1[0],dy=P2[1]-P1[1];const l2=Math.hypot(dx,dy)||1;if(Math.abs(ux*dy-uy*dx)/l2>.1)return;
+      const off=p=>Math.abs((p[0]-w.a[0])*-uy+(p[1]-w.a[1])*ux);const o=(off(P1)+off(P2))/2;if(o>w.t/2+tol)return;const s1=(P1[0]-w.a[0])*ux+(P1[1]-w.a[1])*uy,s2=(P2[0]-w.a[0])*ux+(P2[1]-w.a[1])*uy;if(Math.min(s1,s2)<-5||Math.max(s1,s2)>L+5)return;if(o<bd){bd=o;best={w,L,ux,uy,s1,s2}}});return best};
+  doors.forEach(d=>{const h=host(d.O,d.X,12);if(!h)return;const w=h.w;const nx=-h.uy,ny=h.ux;const mid=[(w.a[0]+w.b[0])/2,(w.a[1]+w.b[1])/2];const side=((d.Lf[0]-d.O[0])*nx+(d.Lf[1]-d.O[1])*ny)>0?1:-1;
+    const at=Math.max(0,Math.min(h.L-d.r,Math.min(h.s1,h.s2)));ops.push({id:uid('o'),kind:'door',wid:w.id,w:r1(d.r),at:r1(at),side,flip:h.s1>h.s2,h:210,sill:0})});
+  const gl=segs.glaz.filter(s=>Math.hypot(s[2]-s[0],s[3]-s[1])>=30);const used=new Set();
+  gl.forEach((s,i)=>{if(used.has(i))return;const h=host([s[0],s[1]],[s[2],s[3]],10);if(!h)return;let lo=Math.min(h.s1,h.s2),hi=Math.max(h.s1,h.s2);used.add(i);
+    gl.forEach((s2,j)=>{if(used.has(j))return;const h2=host([s2[0],s2[1]],[s2[2],s2[3]],10);if(!h2||h2.w!==h.w)return;const a=Math.min(h2.s1,h2.s2),b=Math.max(h2.s1,h2.s2);if(b<lo-5||a>hi+5)return;lo=Math.min(lo,a);hi=Math.max(hi,b);used.add(j)});
+    if(hi-lo<40)return;if(ops.some(o=>o.wid===h.w.id&&o.at<hi&&o.at+o.w>lo))return;ops.push({id:uid('o'),kind:'win',wid:h.w.id,w:r1(hi-lo),at:r1(Math.max(0,lo)),side:1,flip:false,h:120,sill:100})});
+  const cols=[];colPl.forEach(l=>{if(l.length<8)return;const n=l.length/2;const closed=Math.hypot(l[0]-l[l.length-2],l[1]-l[l.length-1])<2||n>=4;if(!closed)return;let a=1e18,b=1e18,cc=-1e18,d=-1e18;for(let i=0;i<l.length;i+=2){a=Math.min(a,l[i]);cc=Math.max(cc,l[i]);b=Math.min(b,l[i+1]);d=Math.max(d,l[i+1])}
+    const w=cc-a,h=d-b;if(w<8||h<8||w>200||h>200)return;const ctr=[r1((a+cc)/2),r1((b+d)/2)];if(cols.some(o=>Math.abs(o.c[0]-ctr[0])<Math.max(o.w,w)/2&&Math.abs(o.c[1]-ctr[1])<Math.max(o.h,h)/2))return;cols.push({id:uid('c'),c:ctr,w:r1(w),h:r1(h)})});
+  return{rooms,walls,openings:ops,cols,doors:doors.length}}
+function rdpPts(pts,eps){if(pts.length<3)return pts.slice();let md=0,mi=0;const a=pts[0],b=pts[pts.length-1];const L=dist(a,b);for(let i=1;i<pts.length-1;i++){const p=pts[i];const d=L<1e-9?dist(p,a):Math.abs((b[0]-a[0])*(a[1]-p[1])-(a[0]-p[0])*(b[1]-a[1]))/L;if(d>md){md=d;mi=i}}
+  if(md>eps){const l=rdpPts(pts.slice(0,mi+1),eps),r=rdpPts(pts.slice(mi),eps);return l.slice(0,-1).concat(r)}return[a,b]}
+function addWall(walls,w){const L=dist(w.a,w.b)||1;const ux=(w.b[0]-w.a[0])/L,uy=(w.b[1]-w.a[1])/L;
+  for(const o of walls){const Lo=dist(o.a,o.b)||1;const vx=(o.b[0]-o.a[0])/Lo,vy=(o.b[1]-o.a[1])/Lo;if(Math.abs(ux*vy-uy*vx)>.02)continue;const off=Math.abs((w.a[0]-o.a[0])*-vy+(w.a[1]-o.a[1])*vx);if(off>Math.max(4,Math.min(o.t,w.t)/3))continue;
+    const s=p=>(p[0]-o.a[0])*vx+(p[1]-o.a[1])*vy;const s1=s(w.a),s2=s(w.b);if(Math.max(s1,s2)<-2||Math.min(s1,s2)>Lo+2)continue;const lo=Math.min(0,s1,s2),hi=Math.max(Lo,s1,s2);const A=[o.a[0],o.a[1]];
+    o.a=[r1(A[0]+vx*lo),r1(A[1]+vy*lo)];o.b=[r1(A[0]+vx*hi),r1(A[1]+vy*hi)];o.t=Math.max(o.t,w.t);return}
+  walls.push(Object.assign({id:uid('w')},w))}
+
+function denotch(poly){let p=poly.slice();let ch=true,g=0;const col=q=>q.filter((v,i)=>{const a=q[(i-1+q.length)%q.length],b=q[(i+1)%q.length];return Math.abs((v[0]-a[0])*(b[1]-a[1])-(v[1]-a[1])*(b[0]-a[0]))>0.5*Math.max(1,dist(a,b))});
+  while(ch&&g++<200&&p.length>4){ch=false;const n=p.length;for(let i=0;i<n;i++){const p0=p[i],p1=p[(i+1)%n],p2=p[(i+2)%n],p3=p[(i+3)%n];const d1=dist(p0,p1),w=dist(p1,p2),d2=dist(p2,p3);
+    if(d1<=16&&d2<=16&&w<=45&&Math.abs(d1-d2)<=3){const v1=[p1[0]-p0[0],p1[1]-p0[1]],v2=[p3[0]-p2[0],p3[1]-p2[1]];if(v1[0]*v2[0]+v1[1]*v2[1]<-0.8*d1*d2){const i1=(i+1)%n,i2=(i+2)%n;p=p.filter((_,k)=>k!==i1&&k!==i2);p=col(p);ch=true;break}}}}
+  return p}
+
 /* ---------- sketch walls + edge move ---------- */
 function rdp(pts,eps){if(pts.length<3)return pts.slice();let md=0,mi=0;const a=pts[0],b=pts[pts.length-1];for(let i=1;i<pts.length-1;i++){const d=segInfo(pts[i],a,b).d;if(d>md){md=d;mi=i}}
   if(md>eps){const l=rdp(pts.slice(0,mi+1),eps),r=rdp(pts.slice(mi),eps);return l.slice(0,-1).concat(r)}return[a,b]}
@@ -496,16 +621,19 @@ function tapPlan(pt){
     else{const e=pickEdge(pt,u*18);if(e){const L=e.s.L;if(L<W+2){toast('الجدار أقصر من الفتحة');return}o={id:uid('o'),kind:tool,rid:e.r.id,edge:e.i,w:W,at:r1(Math.max(0,Math.min(L-W,e.s.tc*L-W/2))),side:-1,flip:false,h:tool==='door'?210:120,sill:tool==='door'?0:100}}}
     if(!o){toast('المس جداراً أو حد غرفة');return}pushUndo();(P.openings=P.openings||[]).push(o);selO=o.id;save();tool='select';planView(true);return}
   if(tool==='erase'){const o=pickOpening(pt,u*12);if(o){pushUndo();P.openings=P.openings.filter(x=>x!==o);save();drawFg();toast('حُذفت الفتحة');return}
+    const cl=pickCol(pt,u*6);if(cl){pushUndo();P.cols=P.cols.filter(x=>x!==cl);save();drawFg();toast('حُذف العمود');return}
     const w=pickWall(pt,u*10);if(w){pushUndo();P.walls=P.walls.filter(x=>x!==w);P.openings=(P.openings||[]).filter(x=>x.wid!==w.id);save();drawFg();toast('حُذف الجدار');return}
     let best=null,bd=u*14;(P.bg.layers||[]).forEach(L=>{if(!L.on)return;L.lines.forEach((l,li)=>{if(L.hidden&&L.hidden.includes(li))return;for(let i=0;i+3<l.length;i+=2){const d=segInfo(pt,[l[i],l[i+1]],[l[i+2],l[i+3]]).d;if(d<bd){bd=d;best=[L,li]}}})});
     if(best){pushUndo();(best[0].hidden=best[0].hidden||[]).push(best[1]);prepBg();drawBg();save();toast('حُذف الخط من المخطط');return}toast('لا شيء هنا للحذف');return}
   if(tool==='measure'){const p=place(pt,draft[0]);if(!draft.length||measPts.length===2){draft=[p];measPts=[];drawFg();return}measPts=[draft[0],p];draft=[];drawFg();toast('المسافة '+Math.round(dist(measPts[0],measPts[1]))+' سم');return}
+  if(tool==='col'){const p=place(pt);pushUndo();const c={id:uid('c'),c:[r1(p[0]),r1(p[1])],w:P.set.colW||30,h:P.set.colH||30};(P.cols=P.cols||[]).push(c);clearSel();selC=c.id;tool='select';save();planView(true);return}
   if(tool==='calib'){calPts.push(pt);drawFg();if(calPts.length===2)calibrate();return}
   if(tool==='select'){
     if(sel){const r=RB(sel);const n=r.poly.length,fs=u*13;for(let i=0;i<n;i++){const p=r.poly[i],q=r.poly[(i+1)%n];const m=[(p[0]+q[0])/2,(p[1]+q[1])/2+fs*1.1];if(dist(pt,m)<u*18){pushUndo();r.poly.splice(i+1,0,[r1((p[0]+q[0])/2),r1((p[1]+q[1])/2)]);shiftMeas(r.id,i+1);selV=i+1;save();drawFg();selPanel();return}}
       for(let i=0;i<n;i++)if(dist(pt,r.poly[i])<u*22){selV=i;drawFg();selPanel();return}
       for(let i=0;i<n;i++){const sg=segInfo(pt,r.poly[i],r.poly[(i+1)%n]);if(sg.d<u*14&&sg.t>0.05&&sg.t<0.95){clearSel();selE={rid:r.id,i};drawFg();selPanel();return}}}
     const o=pickOpening(pt,u*12);if(o){clearSel();selO=o.id;drawFg();selPanel();return}
+    const cl=pickCol(pt,u*6);if(cl){clearSel();selC=cl.id;drawFg();selPanel();return}
     const w=pickWall(pt,u*8);if(w){clearSel();selW=w.id;drawFg();selPanel();return}
     const e=pickEdge(pt,u*10);if(e&&e.s.t>0.05&&e.s.t<0.95){clearSel();selE={rid:e.r.id,i:e.i};drawFg();selPanel();return}
     const r=pickRoom(pt);clearSel();sel=r?r.id:null;drawFg();selPanel()}}
@@ -515,7 +643,7 @@ function finishPoly(){if(draft.length<3)return;const d=draft;draft=[];if(Math.ab
 async function calibrate(){const[a,b]=calPts;calPts=[];const px=dist(a,b);if(px<1){drawFg();return}const v=await askText('الطول الحقيقي لهذا الخط بالسنتيمتر','','number');const D=num(v);if(!D){drawFg();return}
   pushUndo();const f=D/px;const i=P.bg.img;i.s*=f;i.ox*=f;i.oy*=f;i.cal=true;const sc=p=>[r1(p[0]*f),r1(p[1]*f)];P.rooms.forEach(r=>r.poly=r.poly.map(sc));(P.walls||[]).forEach(w=>{w.a=sc(w.a);w.b=sc(w.b)});prepBg();save();tool='select';planView();toast('تمت المعايرة')}
 function selPanel(){const box=$('#selp');setTimeout(()=>{const x=box&&box.querySelector('.selx');if(x)x.onclick=()=>{clearSel();drawFg();selPanel()}},0);if(!box)return;if(!editMode){box.innerHTML='';return}
-  if(SK){sketchPanel();return}if(selE){edgePanel(box);return}
+  if(SK){sketchPanel();return}if(selE){edgePanel(box);return}if(selC){colPanel(box);return}
   if(selW){const w=(P.walls||[]).find(x=>x.id===selW);if(!w){box.innerHTML='';return}
     box.innerHTML=`<div class="card"><button class="selx" aria-label="إغلاق" style="float:left;min-width:44px">×</button><h3 style="margin-top:0">جدار</h3><div class="grid"><label class="f">الطول (سم)<input type="number" inputmode="decimal" id="wlen" value="${r1(dist(w.a,w.b))}"></label><label class="f">السماكة (سم)<input type="number" inputmode="decimal" id="wth" value="${w.t}"></label></div>
      <p class="mut">اسحب الجدار بإصبعك لتحريكه (تتحرك الغرف والجدران الملاصقة معه)، أو اسحب النقطتين الحمراوين لتعديل الطرفين.</p>
@@ -561,7 +689,7 @@ function setLen(r,i,L){const n=r.poly.length,a=r.poly[i],b=r.poly[(i+1)%n];const
   const mv=k=>{const p=r.poly[k%n];r.poly[k%n]=[r1(p[0]+ux*d),r1(p[1]+uy*d)]};
   const c=r.poly[(i+2)%n];const v2=[c[0]-b[0],c[1]-b[1]];const L2=Math.hypot(...v2)||1;const perp=Math.abs((v2[0]*ux+v2[1]*uy)/L2)<0.05;
   mv(i+1);if(perp&&n>=4&&(i+2)%n!==i)mv(i+2)}
-document.addEventListener('keydown',e=>{if(view.name==='wall'&&P&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();const s=undoStack.pop();if(s){redoStack.push(snapshot());const o=JSON.parse(s);P.rooms=o.rooms;P.walls=o.walls;P.openings=o.openings;save();wallView()}return}if(view.name!=='plan'||!P||dlg.open)return;const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;const k=e.key.toLowerCase();
+document.addEventListener('keydown',e=>{if(view.name==='wall'&&P&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();const s=undoStack.pop();if(s){redoStack.push(snapshot());const o=JSON.parse(s);P.rooms=o.rooms;P.walls=o.walls;P.openings=o.openings;P.cols=o.cols||[];save();wallView()}return}if(view.name!=='plan'||!P||dlg.open)return;const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo();return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(k==='escape'){draft=[];measPts=[];hover=null;if(tool!=='select')tool='select';else clearSel();planView(true);return}
@@ -772,13 +900,14 @@ function csv(){const rows=[['الغرفة','العنصر','رقم','المخطط
   return'﻿'+rows.map(r=>r.map(c=>{c=String(c??'');return/[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n')}
 function dxfText(s){return String(s).replace(/[^\x20-\x7e]/g,c=>'\\U+'+c.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0'))}
 function buildDXF(withBg){const o=[];const E=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(a[i],a[i+1])};
-  const layers=[['PLAN-WALLS',7],['PLAN-DOORS',6],['PLAN-WINDOWS',4],['PLAN-ORIGINAL',8],['AS-BUILT',5],['AS-BUILT-OPENINGS',1],['AS-BUILT-DIMS',3],['AS-BUILT-LABELS',7],['ORIGINAL-BG',9]];
+  const layers=[['PLAN-WALLS',7],['PLAN-COLUMNS',7],['PLAN-DOORS',6],['PLAN-WINDOWS',4],['PLAN-ORIGINAL',8],['AS-BUILT',5],['AS-BUILT-OPENINGS',1],['AS-BUILT-DIMS',3],['AS-BUILT-LABELS',7],['ORIGINAL-BG',9]];
   E(0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1009',9,'$INSUNITS',70,5,0,'ENDSEC');
   E(0,'SECTION',2,'TABLES',0,'TABLE',2,'LAYER',70,layers.length);layers.forEach(([n,c])=>E(0,'LAYER',2,n,70,0,62,c,6,'CONTINUOUS'));E(0,'ENDTAB',0,'ENDSEC');
   E(0,'SECTION',2,'ENTITIES');
   const line=(L,a,b)=>E(0,'LINE',8,L,10,a[0].toFixed(2),20,a[1].toFixed(2),30,0,11,b[0].toFixed(2),21,b[1].toFixed(2),31,0);
   const text=(L,p,h,t,rot=0)=>E(0,'TEXT',8,L,10,p[0].toFixed(2),20,p[1].toFixed(2),30,0,40,h,1,dxfText(t),50,rot.toFixed(2),72,1,11,p[0].toFixed(2),21,p[1].toFixed(2),31,0);
   (P.walls||[]).forEach(w=>{const q=wallPoly(w);for(let i=0;i<4;i++)line('PLAN-WALLS',q[i],q[(i+1)%4])});
+  (P.cols||[]).forEach(c=>{const q=colPoly(c);for(let i=0;i<4;i++)line('PLAN-COLUMNS',q[i],q[(i+1)%4]);line('PLAN-COLUMNS',q[0],q[2]);line('PLAN-COLUMNS',q[1],q[3])});
   (P.openings||[]).forEach(o=>{const g=opGeom(o);if(!g)return;const{P1,P2,nx,ny,ux,uy,t}=g;const q=(p,k)=>[p[0]+nx*k,p[1]+ny*k];const L=o.kind==='door'?'PLAN-DOORS':'PLAN-WINDOWS';line(L,q(P1,t/2),q(P1,-t/2));line(L,q(P2,t/2),q(P2,-t/2));
     if(o.kind==='win'){line(L,q(P1,t/2),q(P2,t/2));line(L,q(P1,-t/2),q(P2,-t/2));line(L,P1,P2)}else{const side=o.side||1,hinge=o.flip?P2:P1,dir=o.flip?-1:1;const hf=q(hinge,side*t/2);line(L,hf,[hf[0]+nx*side*o.w,hf[1]+ny*side*o.w]);let prev=null;for(let i=0;i<=12;i++){const th=i/12*Math.PI/2;const p=[hf[0]+o.w*(Math.cos(th)*nx*side+Math.sin(th)*ux*dir),hf[1]+o.w*(Math.cos(th)*ny*side+Math.sin(th)*uy*dir)];if(prev)line(L,prev,p);prev=p}}});
   if(withBg)(P.bg.layers||[]).forEach(Ly=>{if(!Ly.on)return;const hid=new Set(Ly.hidden||[]);Ly.lines.forEach((l,li)=>{if(hid.has(li))return;for(let i=0;i+3<l.length;i+=2)line('ORIGINAL-BG',[l[i],l[i+1]],[l[i+2],l[i+3]])})});
