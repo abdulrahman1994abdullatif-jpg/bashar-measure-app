@@ -1,0 +1,40 @@
+import os
+HERE=os.path.dirname(os.path.abspath(__file__))
+URL=os.environ.get('MIQYAS_URL','file://'+os.path.join(HERE,'.build','test.html'))
+OUT=os.environ.get('MIQYAS_OUT','/tmp/miqyas-test-out');os.makedirs(OUT,exist_ok=True)
+FIX=os.path.join(HERE,'fixtures')
+CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')
+import asyncio,json
+from playwright.async_api import async_playwright
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(executable_path=CHROME)
+        ctx=await b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True)
+        pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
+        await pg.goto(URL);await pg.wait_for_timeout(600)
+        await pg.set_input_files('#fdxf',os.path.join(FIX,'floor-plan-v5.dxf'));await pg.wait_for_timeout(800)
+        await pg.screenshot(path=os.path.join(OUT,'v8-imp.png'))
+        await pg.click('#dy');await pg.wait_for_timeout(2500)
+        ev=lambda e:pg.evaluate('(()=>{const {P,VB}=T();return JSON.stringify('+e+')})()')
+        print(await ev('[P.rooms.length,P.walls.length,P.openings.length,P.cols.length]'))
+        await pg.screenshot(path=os.path.join(OUT,'v8-plan.png'))
+        await pg.click('#medit');await pg.wait_for_timeout(300)
+        async def scr(x,y):return await pg.evaluate(f'(()=>{{const VB=T().VB;const s=document.querySelector("#cv svg");const r=s.getBoundingClientRect();return[r.left+({x}-VB[0])/VB[2]*r.width,r.top+({-y}-VB[1])/VB[3]*r.height]}})()')
+        c=json.loads(await ev('P.cols[5]'));m=await scr(*c['c'])
+        await pg.mouse.click(*m);await pg.wait_for_timeout(300)
+        print('col panel',await pg.locator('#cw').count())
+        await pg.click('[data-cm="1,0"]');await pg.wait_for_timeout(200)
+        print('moved',c['c'],await ev('P.cols[5].c'))
+        await pg.screenshot(path=os.path.join(OUT,'v8-col.png'))
+        # tap a room
+        r=json.loads(await ev('P.rooms.find(r=>r.name==="KITCHEN").poly'))
+        cx=sum(q[0] for q in r)/len(r);cy=sum(q[1] for q in r)/len(r);await pg.click('.selx');m=await scr(cx,cy);await pg.mouse.click(*m);await pg.wait_for_timeout(300)
+        print('sw',await pg.evaluate('document.documentElement.scrollWidth'))
+        print('room panel',await pg.locator('#rn').count())
+        await pg.screenshot(path=os.path.join(OUT,'v8-room.png'))
+        # re-run detect button
+        await pg.click('.selx');await pg.wait_for_timeout(200)
+        print('autod',await pg.locator('#autod').count())
+        print('errors',errs)
+        await b.close()
+asyncio.run(main())

@@ -1,0 +1,41 @@
+import os
+HERE=os.path.dirname(os.path.abspath(__file__))
+URL=os.environ.get('MIQYAS_URL','file://'+os.path.join(HERE,'.build','test.html'))
+OUT=os.environ.get('MIQYAS_OUT','/tmp/miqyas-test-out');os.makedirs(OUT,exist_ok=True)
+FIX=os.path.join(HERE,'fixtures')
+CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')
+import asyncio,json
+from playwright.async_api import async_playwright
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(executable_path=CHROME)
+        ctx=await b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True,accept_downloads=True)
+        pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
+        await pg.goto(URL);await pg.wait_for_timeout(600)
+        await pg.set_input_files('#fdxf',os.path.join(FIX,'floor-plan-v5.dxf'));await pg.wait_for_timeout(800)
+        await pg.click('#dy');await pg.wait_for_timeout(2500)
+        ev=lambda e:pg.evaluate('(()=>{const {P,VB}=T();return JSON.stringify('+e+')})()')
+        print(await ev('P.rooms.map(r=>r.name+":"+r.poly.length+":"+JSON.stringify(r.th))'))
+        print(await ev('[P.rooms.length,P.walls.length,P.openings.length,P.cols.length,P.openings.filter(o=>o.rid).length,P.set.wallT]'))
+        await pg.screenshot(path=os.path.join(OUT,'v9-plan.png'))
+        async def scr(x,y):return await pg.evaluate(f'(()=>{{const VB=T().VB;const s=document.querySelector("#cv svg");const r=s.getBoundingClientRect();return[r.left+({x}-VB[0])/VB[2]*r.width,r.top+({-y}-VB[1])/VB[3]*r.height]}})()')
+        r=json.loads(await ev('P.rooms.find(r=>r.name==="KITCHEN").poly'))
+        cx=sum(q[0] for q in r)/len(r);cy=sum(q[1] for q in r)/len(r);m=await scr(cx,cy);await pg.mouse.click(*m);await pg.wait_for_timeout(300)
+        print('scrollY',await pg.evaluate('scrollY'));print('sheet',await pg.locator('#rsheet').count())
+        await pg.wait_for_timeout(600);await pg.screenshot(path=os.path.join(OUT,'v9-sheet.png'))
+        liv0=await ev('P.rooms.find(r=>r.name==="LIVING").poly.slice(0,3)')
+        # kitchen edge 2 (right side?) set to +20
+        vals=[await i.input_value() for i in await pg.locator('[data-sl]').all()];print('lens',vals)
+        await pg.fill('[data-sl="1"]',str(float(vals[1])+20));await pg.press('[data-sl="1"]','Tab');await pg.wait_for_timeout(300)
+        print('kitchen',await ev('P.rooms.find(r=>r.name==="KITCHEN").poly'))
+        print('living before',liv0,'after',await ev('P.rooms.find(r=>r.name==="LIVING").poly.slice(0,3)'))
+        await pg.fill('#saa','30');await pg.click('#sadd');await pg.wait_for_timeout(300)
+        await pg.click('#scadd');await pg.wait_for_timeout(300)
+        await pg.evaluate("document.querySelector('#scadd').scrollIntoView()");await pg.screenshot(path=os.path.join(OUT,'v9-sheet2.png'),full_page=False)
+        await pg.click('.selx');await pg.wait_for_timeout(200)
+        async with pg.expect_download() as dl:
+            await pg.evaluate("document.querySelector('#sexp').click()")
+        d=await dl.value;await d.save_as(os.path.join(OUT,'clean.dxf'));print('dxf',d.suggested_filename)
+        print('errors',errs)
+        await b.close()
+asyncio.run(main())

@@ -1,0 +1,87 @@
+import os
+HERE=os.path.dirname(os.path.abspath(__file__))
+URL=os.environ.get('MIQYAS_URL','file://'+os.path.join(HERE,'.build','test.html'))
+OUT=os.environ.get('MIQYAS_OUT','/tmp/miqyas-test-out');os.makedirs(OUT,exist_ok=True)
+FIX=os.path.join(HERE,'fixtures')
+CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')
+import asyncio,json,random
+from playwright.async_api import async_playwright
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(executable_path=CHROME)
+        ctx=await b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True)
+        pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+        await pg.goto(URL);await pg.wait_for_timeout(600)
+        await pg.click('#fnew');await pg.fill('#dv','سكتش');await pg.click('#dy');await pg.wait_for_timeout(500)
+        await pg.click('[data-t="wall"]');await pg.wait_for_timeout(200)
+        box=await pg.locator('#cv').bounding_box();X,Y=box['x'],box['y']
+        random.seed(1)
+        # wobbly closed rectangle
+        pts=[]
+        def line(a,b2,n=12):
+            for i in range(n):
+                t=i/n;pts.append((a[0]+(b2[0]-a[0])*t+random.uniform(-3,3),a[1]+(b2[1]-a[1])*t+random.uniform(-3,3)))
+        c=[(80,120),(300,128),(296,300),(84,292)]
+        for i in range(4):line(c[i],c[(i+1)%4])
+        pts.append((82,124))
+        await pg.mouse.move(X+pts[0][0],Y+pts[0][1]);await pg.mouse.down()
+        for q in pts[1:]:await pg.mouse.move(X+q[0],Y+q[1])
+        await pg.mouse.up();await pg.wait_for_timeout(300)
+        print('panel',await pg.locator('#skp').count(), [await i.input_value() for i in await pg.locator('[data-sk]').all()])
+        await pg.screenshot(path=os.path.join(OUT,'v7-sketch.png'))
+        await pg.fill('[data-sk="0"]','420');await pg.fill('[data-sk="1"]','350');await pg.wait_for_timeout(200)
+        print('after',[await i.input_value() for i in await pg.locator('[data-sk]').all()])
+        await pg.screenshot(path=os.path.join(OUT,'v7-dims.png'))
+        await pg.click('#skok');await pg.wait_for_timeout(300)
+        if await pg.locator('#dy').is_visible():await pg.click('#dy');await pg.wait_for_timeout(300)
+        P=json.loads(await pg.evaluate('(()=>{const {P,VB}=T();return JSON.stringify({w:P.walls.map(w=>[w.a,w.b,w.t]),r:P.rooms.map(r=>[r.name,r.poly])})})()'))
+        print(json.dumps(P))
+        await pg.click('#zf2');await pg.wait_for_timeout(200)
+        await pg.screenshot(path=os.path.join(OUT,'v7-done.png'))
+        # sketch a straight line splitting room: compute screen coords of world points
+        async def scr(x,y):return await pg.evaluate(f'(()=>{{const VB=T().VB;const s=document.querySelector("#cv svg");const r=s.getBoundingClientRect();return[r.left+({x}-VB[0])/VB[2]*r.width,r.top+({-y}-VB[1])/VB[3]*r.height]}})()')
+        r=P['r'][0][1];xs=[q[0] for q in r];ys=[q[1] for q in r];mx=(min(xs)+max(xs))/2
+        await pg.click('[data-t="wall"]')
+        a=await scr(mx,max(ys)+10);bb=await scr(mx+8,min(ys)-10)
+        await pg.mouse.move(*a);await pg.mouse.down()
+        for i in range(1,15):await pg.mouse.move(a[0]+(bb[0]-a[0])*i/14+random.uniform(-2,2),a[1]+(bb[1]-a[1])*i/14)
+        await pg.mouse.up();await pg.wait_for_timeout(300)
+        print('line panel',[await i.input_value() for i in await pg.locator('[data-sk]').all()])
+        await pg.click('#skok');await pg.wait_for_timeout(300)
+        print('rooms',await pg.evaluate('(()=>{const {P,VB}=T();return JSON.stringify(P.rooms.map(r=>[r.name,r.poly]))})()'))
+        await pg.screenshot(path=os.path.join(OUT,'v7-split.png'))
+        await pg.click('[data-t="select"]');await pg.wait_for_timeout(200)
+        ev=lambda e:pg.evaluate('(()=>{const {P,VB}=T();return JSON.stringify('+e+')})()')
+        ws=json.loads(await ev('P.walls.map(w=>[w.a,w.b])'));sw=ws[-1];print('split wall',sw)
+        m=await scr((sw[0][0]+sw[1][0])/2,(sw[0][1]+sw[1][1])/2)
+        await pg.mouse.click(*m);await pg.wait_for_timeout(300)
+        print('wall panel',await pg.locator('[data-wn]').count())
+        await pg.click('[data-wn="10"]');await pg.wait_for_timeout(200)
+        print('after nudge',await ev('P.rooms.map(r=>r.poly)'),await ev('P.walls.slice(-1)'))
+        m=await scr((sw[0][0]+sw[1][0])/2+10,(sw[0][1]+sw[1][1])/2)
+        await pg.mouse.move(*m);await pg.mouse.down();await pg.mouse.move(m[0]-30,m[1]+5,steps=8);await pg.mouse.up();await pg.wait_for_timeout(200)
+        print('after drag',await ev('P.rooms.map(r=>r.poly)'),await ev('P.walls.slice(-1)'))
+        await pg.screenshot(path=os.path.join(OUT,'v7-wallmove.png'))
+        # outer left wall move -> top/bottom walls stretch
+        lw=json.loads(await ev('P.walls[3]'));m=await scr(lw['a'][0],(lw['a'][1]+lw['b'][1])/2)
+        await pg.click('.selx');await pg.mouse.click(*m);await pg.wait_for_timeout(200);await pg.click('[data-wn="-10"]');await pg.wait_for_timeout(200)
+        print('outer',await ev('P.walls.map(w=>[w.a,w.b])'),await ev('P.rooms.map(r=>r.poly)'))
+        # rect room without walls: edge select
+        await pg.click('.selx');await pg.click('[data-t="rect"]');await pg.wait_for_timeout(200)
+        await pg.click("#zf2");await pg.wait_for_timeout(200);a=await scr(620,800);bq=await scr(800,600);print("ab",a,bq)
+        await pg.mouse.move(*a);await pg.mouse.down();await pg.mouse.move(*bq,steps=6);await pg.mouse.up();await pg.wait_for_timeout(300)
+        if await pg.locator('#dy').is_visible():await pg.click('#dy');await pg.wait_for_timeout(300)
+        print('rooms n',await ev('P.rooms.length'))
+        if await pg.locator('.selx').is_visible():await pg.click('.selx')
+        rp=json.loads(await ev('P.rooms[P.rooms.length-1].poly'));print('rect',rp)
+        xs=[q[0] for q in rp];ys=[q[1] for q in rp]
+        m=await scr(min(xs),(min(ys)+max(ys))/2);await pg.mouse.click(*m);await pg.wait_for_timeout(300)
+        print('edge panel',await pg.locator('#edp').count())
+        await pg.screenshot(path=os.path.join(OUT,'v7-edge.png'))
+        await pg.click('[data-nud="10"]');await pg.wait_for_timeout(200)
+        print('after nudge',await ev('P.rooms[P.rooms.length-1].poly'))
+        await pg.mouse.move(*m);await pg.mouse.down();await pg.mouse.move(m[0]-40,m[1],steps=8);await pg.mouse.up();await pg.wait_for_timeout(200)
+        print('after drag',await ev('P.rooms[P.rooms.length-1].poly'))
+        print('errors',errs)
+        await b.close()
+asyncio.run(main())

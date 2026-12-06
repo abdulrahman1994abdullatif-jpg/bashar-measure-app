@@ -146,7 +146,7 @@ let LIST=[];let P=null;let saveT=null;
 function newProject(name){return{id:uid('j'),name,v:2,bg:{kind:'none',layers:[],texts:[]},rooms:[],walls:[],openings:[],cols:[],meas:{},simple:1,set:{legA:60,legB:80,wallT:20}}}
 function save(){NBC=null;if(!P)return;clearTimeout(saveT);saveT=setTimeout(saveNow,300)}
 async function saveNow(){if(!P)return;await kvSet('proj:'+P.id,JSON.stringify(P));const e=LIST.find(x=>x.id===P.id);const meta={id:P.id,name:P.name,updated:Date.now(),rooms:P.rooms.length};if(e)Object.assign(e,meta);else LIST.unshift(meta);await kvSet('projects',JSON.stringify(LIST));progress();autoSync()}
-async function openProject(id){const s=await kvGet('proj:'+id);if(!s){toast('تعذر فتح المشروع');return}P=JSON.parse(s);P.set=P.set||{legA:60,legB:80};P.meas=P.meas||{};P.walls=P.walls||[];P.openings=P.openings||[];P.cols=P.cols||[];if(!P.simple){simplifyProject(P);saveNow()}prepBg();undoStack=[];go('plan')}
+async function openProject(id){const s=await kvGet('proj:'+id);if(!s){toast('تعذر فتح المشروع');return}P=JSON.parse(s);P.set=P.set||{legA:60,legB:80};P.meas=P.meas||{};P.walls=P.walls||[];P.openings=P.openings||[];P.cols=P.cols||[];if(!P.simple){if(!await kvGet('bak:'+id))await kvSet('bak:'+id,s);SIMPDROP=0;simplifyProject(P);saveNow();setTimeout(()=>toast(SIMPDROP?`بُسّط المخطط. تعذّر نقل ${SIMPDROP} من الأبواب أو النوافذ. يمكنك الاسترجاع من ⚙ متقدم`:'بُسّط المخطط. يمكنك الاسترجاع من ⚙ متقدم'),400)}prepBg();undoStack=[];go('plan')}
 function projPhotos(p){const ids=[];Object.values(p.meas||{}).forEach(m=>{Object.values(m.walls||{}).forEach(w=>ids.push(...(w.photos||[])));ids.push(...(m.photos||[]));(m.items||[]).forEach(it=>ids.push(...(it.photos||[])))});if(p.bg&&p.bg.img)ids.push(p.bg.img.pid);return ids}
 
 /* ================= model helpers ================= */
@@ -248,7 +248,7 @@ async function importImage(file){let blob;try{blob=await shrink(file,2600,0.8)}c
   P=p;prepBg();undoStack=[];await saveNow();editMode=true;tool='calib';go('plan');fitView();toast('عايِر المقياس: المس طرفي بُعد معروف في الصورة')}
 
 /* ================= viewer (pan / zoom / tap) ================= */
-let VB=null;let selC=null,NBC=null;let SK=null,selE=null,SKRAW=null;let editMode=false,tool='select',sel=null,selV=null,selW=null,selO=null,draft=[],calPts=[],measPts=[],showReal=true,showPlan=true,showDims=false,undoStack=[],redoStack=[],hover=null,ortho=true;
+let VB=null;let selC=null,NBC=null,colBack=null,SIMPDROP=0;let SK=null,selE=null,SKRAW=null;let editMode=false,tool='select',sel=null,selV=null,selW=null,selO=null,draft=[],calPts=[],measPts=[],showReal=true,showPlan=true,showDims=false,undoStack=[],redoStack=[],hover=null,ortho=true;
 const GRID=5;
 function contentExt(){let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;const add=([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)};P.rooms.forEach(r=>r.poly.forEach(add));(P.walls||[]).forEach(w=>{add(w.a);add(w.b)});return x0<x1?[x0,y0,x1,y1]:BG.ext}
 function fitView(){const e=view.name==='cmp'||P.rooms.length+(P.walls||[]).length>1?contentExt():BG.ext,svg=$('#cv svg');const w=Math.max(100,e[2]-e[0]),h=Math.max(100,e[3]-e[1]);const m=Math.max(w,h)*0.06+20;const box=svg?svg.getBoundingClientRect():{width:360,height:500};const ar=box.width/Math.max(1,box.height);let W=w+2*m,H=h+2*m;if(W/H<ar)W=H*ar;else H=W/ar;VB=[(e[0]+e[2])/2-W/2,-(e[1]+e[3])/2-H/2,W,H];applyVB()}
@@ -364,6 +364,7 @@ function planView(keep){const firstTime=!VB||!keep;
    ${toolsHtml}
    <div class="split"><div><div class="cv" id="cv"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="المخطط"><g id="bg"></g><g id="fg"></g></svg>${editMode?`<div class="eopt">${toolTip()}</div>`:''}${editMode?'<div class="fab"><button id="und" title="تراجع Ctrl+Z" aria-label="تراجع">↶</button><button id="red" title="إعادة Ctrl+Y" aria-label="إعادة">↷</button><button id="zf2" aria-label="ملء الشاشة">⤢</button></div>':''}</div></div>
    <div class="side"><div id="selp"></div>
+   ${editMode&&!sel&&!selW&&!selO&&!selC&&!selE&&!SK?'<button id="rbak" hidden style="margin:6px 0;white-space:normal;max-width:100%">↺ استرجاع المشروع كما كان قبل التبسيط</button>':''}
    ${editMode&&!sel&&!selW&&!selO&&!selC&&!selE&&!SK?`<p class="mut">${P.rooms.length} غرفة · ${(P.walls||[]).length} جدار · ${(P.openings||[]).length} فتحة · ${(P.cols||[]).length} عمود</p>`:''}
    ${(P.bg.layers||[]).length&&(editMode?!sel&&!selW&&!selO&&!selC&&!selE&&!SK:!P.rooms.length)?`<button id="autod" ${P.rooms.length?'':'class="pri"'} style="margin:6px 0;white-space:normal;max-width:100%;text-align:start">🔍 تعرّف تلقائياً على الغرف والجدران والأعمدة من ملف الأوتوكاد</button>`:''}
    ${editMode?'':`${P.rooms.length?'<button id="sexp" class="pri" style="margin:8px 0;width:100%">⬇ ملف أوتوكاد جديد من قياساتي</button>':''}<p class="tip">${P.rooms.length?'المس أي غرفة لتكتب أبعادها الحقيقية.':'لا توجد غرف بعد. اضغط "متقدم" وارسم الغرف.'}</p>
@@ -381,6 +382,7 @@ function bindPlan(){
   const wt=$('#wt');if(wt)wt.onchange=()=>{const v=num(wt.value);if(v>0){P.set.wallT=v;save()}};const wf=$('#wfin');if(wf)wf.onclick=()=>{draft=[];planView(true)};
   const ow=$('#ow');if(ow)ow.onchange=()=>{const v=num(ow.value);if(v>0){if(tool==='door')P.set.doorW=v;else P.set.winW=v;save()}};
   const ad=$('#autod');if(ad)ad.onclick=runAutoDetect;
+  const rb=$('#rbak');if(rb){const pid=P.id;kvGet('bak:'+pid).then(b=>{if(b&&P&&P.id===pid)rb.hidden=false});rb.onclick=async()=>{const b=await kvGet('bak:'+pid);if(!b||!P||P.id!==pid)return;if(!await ask('استرجاع المشروع كما كان قبل التبسيط؟ ستضيع التعديلات التي تمت بعده.'))return;pushUndo();const o=JSON.parse(b);o.simple=1;o.walls=o.walls||[];o.openings=o.openings||[];o.cols=o.cols||[];o.meas=o.meas||{};Object.keys(P).forEach(k=>delete P[k]);Object.assign(P,o);clearSel();prepBg();save();planView();toast('تم الاسترجاع')}}
   attachViewer({
     hover:pt=>{if(!editMode||!['wall','poly','rect','measure','door','win'].includes(tool)){if(hover){hover=null;drawFg()}return}hover=place(pt,draft[draft.length-1]);drawFg()},
     down:pt=>{if(!editMode&&selC){const c=(P.cols||[]).find(x=>x.id===selC);if(c&&pickCol(pt,wpp()*14)===c){pushUndo();return{k:'col',c,start:pt,c0:c.c.slice()}}}if(editMode&&tool==='wall'){SKRAW=[pt];return{k:'sketch'}}if(editMode&&tool==='rect'&&!num($('#rw')?.value)){const p=place(pt);return{k:'rect',a:p}}if(!editMode||tool!=='select')return null;const u=wpp();
@@ -402,7 +404,7 @@ function numStep([dx,dy]){const last=draft[draft.length-1];const L=num($('#nl')?
   const p=[r1(last[0]+dx*L),r1(last[1]+dy*L)];
   if(tool==='wall'){pushUndo();(P.walls=P.walls||[]).push({id:uid('w'),a:last.slice(),b:p,t:WT()});save();draft=[p];planView(true);return}
   if(tool==='poly'){if(draft.length>=3&&dist(p,draft[0])<1){finishPoly();return}draft.push(p);planView(true)}}
-function clearSel(){sel=null;selV=null;selW=null;selO=null;selE=null;selC=null}
+function clearSel(){sel=null;selV=null;selW=null;selO=null;selE=null;selC=null;colBack=null}
 /* ---------- columns ---------- */
 const colPoly=c=>{const a=c.w/2,b=c.h/2;return[[c.c[0]-a,c.c[1]-b],[c.c[0]+a,c.c[1]-b],[c.c[0]+a,c.c[1]+b],[c.c[0]-a,c.c[1]+b]]};
 function pickCol(pt,tol){let best=null,bd=1e18;(P.cols||[]).forEach(c=>{const dx=Math.max(0,Math.abs(pt[0]-c.c[0])-c.w/2),dy=Math.max(0,Math.abs(pt[1]-c.c[1])-c.h/2);const d=Math.hypot(dx,dy);if(d<=tol&&d<bd){bd=d;best=c}});return best}
@@ -412,11 +414,12 @@ function colPanel(box){const c=(P.cols||[]).find(x=>x.id===selC);if(!c){selC=nul
    <div class="grid"><label class="f">العرض (سم)<input type="number" inputmode="decimal" id="cw" value="${c.w}"></label><label class="f">العمق (سم)<input type="number" inputmode="decimal" id="ch" value="${c.h}"></label><label class="f">الخطوة (سم)<select id="cst">${[1,5,10,50].map(v=>`<option ${v===(P.set.colStep||5)?'selected':''}>${v}</option>`).join('')}</select></label></div>
    <p class="mut">اسحب العمود بإصبعك، أو حرّكه بالأسهم.</p>
    <div class="row" style="direction:ltr;margin-top:6px"><button data-cm="-1,0">←</button><button data-cm="0,1">↑</button><button data-cm="0,-1">↓</button><button data-cm="1,0">→</button></div>
-   <div class="row" style="margin-top:8px"><button id="crot">تدوير 90°</button><button id="cdup">نسخ</button><button id="cdel" class="dng">حذف</button></div></div>`;
+   <div class="row" style="margin-top:8px">${!editMode&&colBack&&RB(colBack)?'<button id="cback">↩ رجوع إلى الغرفة</button>':''}<button id="crot">تدوير 90°</button><button id="cdup">نسخ</button><button id="cdel" class="dng">حذف</button></div></div>`;
   const upd=f=>{pushUndo();f();save();drawFg();selPanel()};
   $('#cw').onchange=e=>{const v=num(e.target.value);if(v>0)upd(()=>{c.w=v;P.set.colW=v})};$('#ch').onchange=e=>{const v=num(e.target.value);if(v>0)upd(()=>{c.h=v;P.set.colH=v})};
   $('#cst').onchange=e=>{P.set.colStep=+e.target.value;save()};
   box.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{const[dx,dy]=b.dataset.cm.split(',').map(Number);const st=P.set.colStep||5;upd(()=>{c.c=[r1(c.c[0]+dx*st),r1(c.c[1]+dy*st)]})});
+  const cb=$('#cback');if(cb)cb.onclick=()=>{const b=colBack;clearSel();sel=b;drawFg();selPanel()};
   $('#crot').onclick=()=>upd(()=>{const t=c.w;c.w=c.h;c.h=t});
   $('#cdup').onclick=()=>{pushUndo();const d={id:uid('c'),c:[r1(c.c[0]+c.w+50),c.c[1]],w:c.w,h:c.h};P.cols.push(d);selC=d.id;save();drawFg();selPanel()};
   $('#cdel').onclick=()=>{pushUndo();P.cols=P.cols.filter(x=>x!==c);clearSel();save();planView(true)}}
@@ -424,7 +427,7 @@ async function runAutoDetect(){if(!P.bg.layers||!P.bg.layers.length){toast('لا
   if((P.rooms.length||(P.walls||[]).length)&&!await ask('سيستبدل هذا الغرف والجدران والفتحات والأعمدة الحالية بما يتعرف عليه من ملف الأوتوكاد. القياسات المسجلة للغرف الحالية ستُفصل عنها. متابعة؟'))return;
   toast('جارٍ التعرف على المخطط...');await new Promise(r=>setTimeout(r,30));let R=null;try{R=autoDetect(P.bg.layers,P.bg.texts)}catch(e){console.error(e)}
   if(!R||!R.rooms.length){toast('لم أستطع التعرف على الغرف. تأكد أن طبقة الجدران اسمها يحتوي WALL أو جدار');return}
-  pushUndo();applyDetect(P,R);clearSel();prepBg();save();planView(true);fitView();toast(`تعرفت على ${R.rooms.length} غرفة و${R.walls.length} جدار و${R.openings.length} فتحة و${R.cols.length} عمود`)}
+  if(!await kvGet('bak:'+P.id))await kvSet('bak:'+P.id,JSON.stringify(P));pushUndo();applyDetect(P,R);clearSel();prepBg();save();planView(true);fitView();toast(`تعرفت على ${R.rooms.length} غرفة و${R.walls.length} جدار و${R.openings.length} فتحة و${R.cols.length} عمود`)}
 function applyDetect(p,R){p.simple=0;p.rooms=R.rooms;p.walls=R.walls;p.openings=R.openings;p.cols=R.cols;const wt=R.walls.map(w=>w.t).sort((a,b)=>a-b);if(wt.length)p.set.wallT=wt[Math.floor(wt.length/2)];
   (p.bg.layers||[]).forEach(L=>{if(/col|عمود|door|باب|glaz|win|نافذ|شباك/i.test(L.name))L.on=false;else if(/wall|جدار|حائط/i.test(L.name))L.color='#c4cad0'});simplifyProject(p)}
 /* ---------- auto-detect rooms / walls / openings from plan lines ---------- */
@@ -609,7 +612,7 @@ function mergeRooms(a,b){const bb=r=>{const xs=r.poly.map(p=>p[0]),ys=r.poly.map
 function setTool(t){SK=null;SKRAW=null;if(!MORE.some(m=>m[0]===t)&&t!=='calib')moreOpen=false;tool=t;draft=[];calPts=[];measPts=[];hover=null;if(t!=='select')clearSel();if(!editMode)editMode=true;planView(true)}
 function normKeep(poly){return area(poly)>0?poly.slice().reverse():poly}
 function tapPlan(pt){
-  if(!editMode){const u0=wpp();const cl=pickCol(pt,u0*6);if(cl){clearSel();selC=cl.id;drawFg();selPanel();return}const r=pickRoom(pt);clearSel();if(r)sel=r.id;drawFg();selPanel();if(r)setTimeout(()=>$('#rsheet')?.scrollIntoView({block:'start',behavior:'smooth'}),50);return}
+  if(!editMode){const u0=wpp();const cl=pickCol(pt,u0*6);if(cl){const back=sel;clearSel();selC=cl.id;colBack=back;drawFg();selPanel();return}const r=pickRoom(pt);clearSel();if(r)sel=r.id;drawFg();selPanel();if(r)setTimeout(()=>$('#rsheet')?.scrollIntoView({block:'start',behavior:'smooth'}),50);return}
   const u=wpp();
   if(tool==='poly'){if(draft.length>=3&&dist(pt,draft[0])<u*22){finishPoly();return}draft.push(place(pt,draft[draft.length-1]));planView(true);return}
   if(tool==='wall'){let p=place(pt,draft[draft.length-1]);const L=num($('#wl')?.value);const a=draft[draft.length-1];
@@ -666,7 +669,7 @@ function cleanPoly(poly){let p=poly.map(q=>q.slice());const col=q=>{let ch=true;
   return p}
 function reattachOps(r,old){(P.openings||[]).forEach(o=>{if(o.rid!==r.id)return;const m=old.length;const a=old[o.edge%m],b=old[(o.edge+1)%m];const L=dist(a,b)||1;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;const P1=[a[0]+ux*o.at,a[1]+uy*o.at],P2=[a[0]+ux*(o.at+o.w),a[1]+uy*(o.at+o.w)];
   let best=null,bd=1e9;const n=r.poly.length;for(let i=0;i<n;i++){const c=r.poly[i],d=r.poly[(i+1)%n];const l=dist(c,d)||1;const vx=(d[0]-c[0])/l,vy=(d[1]-c[1])/l;if(vx*ux+vy*uy<.95)continue;const off=Math.abs((P1[0]-c[0])*-vy+(P1[1]-c[1])*vx);const s1=(P1[0]-c[0])*vx+(P1[1]-c[1])*vy;if(s1<-10||s1>l+10)continue;if(off<bd){bd=off;best={i,s1,l}}}
-  if(best&&bd<40){o.edge=best.i;o.at=r1(Math.max(0,Math.min(best.l-o.w,best.s1)))}else o.dead=1});P.openings=(P.openings||[]).filter(o=>!o.dead)}
+  if(best&&bd<40){o.edge=best.i;o.at=r1(Math.max(0,Math.min(best.l-o.w,best.s1)))}else o.dead=1});const n0=(P.openings||[]).length;P.openings=(P.openings||[]).filter(o=>!o.dead);return n0-P.openings.length}
 function simplifyProject(p){if(p.simple)return;p.simple=1;const walls=p.walls||[];if(!walls.length){finishSimplify(p,[]);return}const P0=P;P=p;NBC=null;const used=new Set();
   p.rooms.forEach(r=>{const n=r.poly.length;for(let i=0;i<n;i++){const a=r.poly[i],b=r.poly[(i+1)%n];const L=dist(a,b)||1;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,nx=-uy,ny=ux;
     for(const w of walls){const l=dist(w.a,w.b)||1;if(Math.abs(ux*(w.b[1]-w.a[1])-uy*(w.b[0]-w.a[0]))/l>.03)continue;const o=((w.a[0]+w.b[0])/2-a[0])*nx+((w.a[1]+w.b[1])/2-a[1])*ny;if(o<0||o>w.t/2+12)continue;
@@ -676,7 +679,7 @@ function simplifyProject(p){if(p.simple)return;p.simple=1;const walls=p.walls||[
         delete op.wid;op.rid=r.id;op.edge=i;op.at=r1(Math.max(0,lo));op.flip=same?!!op.flip:!op.flip;op.side=(op.side||1)*(same?1:-1)})}}});
   p.walls=walls.filter(w=>!used.has(w));p.openings=(p.openings||[]).filter(o=>!o.wid||p.walls.some(w=>w.id===o.wid));finishSimplify(p,walls);P=P0;NBC=null}
 function finishSimplify(p,walls){const P0=P;P=p;
-  p.rooms.forEach(r=>{if(p.meas[r.id]&&Object.keys(p.meas[r.id].walls||{}).length)return;const old=r.poly.map(q=>q.slice());const np=cleanPoly(r.poly);if(np.length!==old.length){r.poly=normPoly(np);reattachOps(r,old);r.th={}}});
+  p.rooms.forEach(r=>{if(p.meas[r.id]&&Object.keys(p.meas[r.id].walls||{}).length)return;const old=r.poly.map(q=>q.slice());const np=cleanPoly(r.poly);if(np.length!==old.length){r.poly=normPoly(np);SIMPDROP+=reattachOps(r,old);r.th={}}});
   NBC=null;const ext=[];p.rooms.forEach(r=>{const n=r.poly.length;r.th=r.th||{};for(let i=0;i<n;i++){const k=NB(r,i);if(k.nb.length&&k.gap!=null){r.th[i]=Math.max(5,Math.round(k.gap));continue}
     const a=r.poly[i],b=r.poly[(i+1)%n];const L=dist(a,b)||1;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,nx=-uy,ny=ux;let bt=null,bo=1e9;
     (walls||[]).forEach(w=>{const l=dist(w.a,w.b)||1;if(Math.abs(ux*(w.b[1]-w.a[1])-uy*(w.b[0]-w.a[0]))/l>.03)return;const o=((w.a[0]+w.b[0])/2-a[0])*nx+((w.a[1]+w.b[1])/2-a[1])*ny;if(o<2||o>40)return;const s1=(w.a[0]-a[0])*ux+(w.a[1]-a[1])*uy,s2=(w.b[0]-a[0])*ux+(w.b[1]-a[1])*uy;if(Math.min(Math.max(s1,s2),L)-Math.max(Math.min(s1,s2),0)<Math.min(20,L/2))return;if(o<bo){bo=o;bt=Math.round(2*o)}});
@@ -689,11 +692,12 @@ function simpleSvg(u){NBC=null;let s='';const fs=u*13;const isS=r=>sel===r.id;
   P.rooms.forEach(r=>{const n=r.poly.length;for(let i=0;i<n;i++){const a=r.poly[i],b=r.poly[(i+1)%n];const L=dist(a,b)||1;const nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L;const k=NB(r,i);
     const key=k.nb.map(x=>x.r.id+':'+x.i).concat([r.id+':'+i]).sort().join('|');const shared=k.nb.length>0;
     const A=[a[0]+nx*k.off,a[1]+ny*k.off],B=[b[0]+nx*k.off,b[1]+ny*k.off];
-    if(!(shared&&k.nb.some(x=>drawn.has(x.r.id+':'+x.i))))s+=`<line x1="${A[0]}" y1="${-A[1]}" x2="${B[0]}" y2="${-B[1]}" stroke="var(--ink)" stroke-width="${u*2.6}" stroke-linecap="square"/>`;
+    {const cov=k.nb.filter(x=>drawn.has(x.r.id+':'+x.i)).map(x=>[x.lo,x.hi]).sort((p,q)=>p[0]-q[0]);let st=0;const seg=(t0,t1)=>{if(t1-t0<.5)return;const P1=[A[0]+(B[0]-A[0])*t0/L,A[1]+(B[1]-A[1])*t0/L],P2=[A[0]+(B[0]-A[0])*t1/L,A[1]+(B[1]-A[1])*t1/L];s+=`<line x1="${P1[0]}" y1="${-P1[1]}" x2="${P2[0]}" y2="${-P2[1]}" stroke="var(--ink)" stroke-width="${u*2.6}" stroke-linecap="square"/>`};
+      cov.forEach(([lo,hi])=>{if(lo>st)seg(st,lo);st=Math.max(st,hi)});if(st<L)seg(st,L)}
     drawn.add(r.id+':'+i);
     if(showDims||isS(r)){const m=[(A[0]+B[0])/2,(A[1]+B[1])/2];s+=`<text x="${m[0]}" y="${-m[1]}" text-anchor="middle" dominant-baseline="central" font-size="${u*9}" fill="var(--mut)" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" direction="ltr">${k.t}</text>`}
     if(showDims||isS(r)){const p=[(a[0]+b[0])/2-nx*u*13,(a[1]+b[1])/2-ny*u*13];s+=`<text x="${p[0]}" y="${-p[1]}" text-anchor="middle" dominant-baseline="central" font-size="${u*(isS(r)?12:10)}" font-weight="${isS(r)?700:400}" fill="${isS(r)?'var(--real)':'var(--ink)'}" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" direction="ltr">${isS(r)?'ج'+(i+1)+' ':''}${Math.round(L)}</text>`}}});
-  (P.walls||[]).forEach(w=>s+=`<line x1="${w.a[0]}" y1="${-w.a[1]}" x2="${w.b[0]}" y2="${-w.b[1]}" stroke="var(--ink)" stroke-width="${u*2.6}"/>`);
+  (P.walls||[]).forEach(w=>s+=`<line x1="${w.a[0]}" y1="${-w.a[1]}" x2="${w.b[0]}" y2="${-w.b[1]}" stroke="var(--ink)" stroke-width="${u*2.6}" stroke-linecap="square"/>`);
   s+=(P.openings||[]).map(o=>opSvg(o,u,selO===o.id)).join('')+colsSvg(u,.85);
   P.rooms.forEach(r=>{const c=centroid(r.poly);const xs=r.poly.map(p=>p[0]);const w=(Math.max(...xs)-Math.min(...xs))/u;const f=w>r.name.length*8?fs:w>r.name.length*5?fs*.7:0;if(!f)return;
     s+=`<text x="${c[0]}" y="${-c[1]}" text-anchor="middle" font-size="${f}" font-weight="700" fill="var(--ink)" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" style="pointer-events:none">${esc(r.name)}</text><text x="${c[0]}" y="${-c[1]+f*1.2}" text-anchor="middle" font-size="${f*.75}" fill="var(--mut)" paint-order="stroke" stroke="var(--bg)" stroke-width="${u*3}" direction="ltr">${(Math.abs(area(r.poly))/1e4).toFixed(2)} m²</text>`});
@@ -711,19 +715,19 @@ function miniRoom(r){const n=r.poly.length;const xs=r.poly.map(p=>p[0]),ys=r.pol
   (P.cols||[]).forEach(c=>{if(c.c[0]<x0-m||c.c[0]>x1+m||c.c[1]<y0-m||c.c[1]>y1+m)return;s+=`<polygon points="${colPoly(c).map(S).join(' ')}" fill="var(--ink)" opacity=".7"/>`});
   r.poly.forEach((p,i)=>{const q=r.poly[(i+1)%n];const L=dist(p,q)||1;const nx=-(q[1]-p[1])/L,ny=(q[0]-p[0])/L;const t=[(p[0]+q[0])/2+nx*fs*1.3,(p[1]+q[1])/2+ny*fs*1.3];
     s+=`<text x="${t[0]}" y="${-t[1]}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="700" fill="var(--real)">ج${i+1}</text>`;
-    s+=`<text x="${p[0]}" y="${-p[1]}" text-anchor="middle" dominant-baseline="central" font-size="${fs*.7}" fill="var(--mut)" paint-order="stroke" stroke="var(--bg)" stroke-width="${fs*.25}">${i+1}</text>`});
+    s+=`<circle cx="${p[0]}" cy="${-p[1]}" r="${fs*.62}" fill="var(--acc)" stroke="var(--bg)" stroke-width="${fs*.12}"/><text x="${p[0]}" y="${-p[1]}" text-anchor="middle" dominant-baseline="central" font-size="${fs*.8}" font-weight="700" fill="var(--ink)">${i+1}</text>`});
   return s+'</svg>'}
 function roomSheet(box){const r=RB(sel);if(!r){box.innerHTML='';return}NBC=null;const n=r.poly.length;const ops=(P.openings||[]).filter(o=>o.rid===r.id).sort((a,b)=>a.edge-b.edge||a.at-b.at);
-  const cols=(P.cols||[]).filter(c=>inPoly(c.c,r.poly)||r.poly.some(p=>Math.abs(p[0]-c.c[0])<=c.w/2+1&&Math.abs(p[1]-c.c[1])<=c.h/2+1));
+  const cols=(P.cols||[]).filter(c=>{if(inPoly(c.c,r.poly))return true;let d=1e9;for(let i=0;i<n;i++)d=Math.min(d,segInfo(c.c,r.poly[i],r.poly[(i+1)%n]).d);return d<=Math.max(c.w,c.h)/2+ET(r,0)});
   box.innerHTML=`<div class="card" id="rsheet"><button class="selx" aria-label="إغلاق" style="float:left;min-width:44px">×</button>
    <div class="row"><label class="f" style="flex:1">اسم الغرفة<input type="text" id="sn" value="${esc(r.name)}"></label></div>
-   ${miniRoom(r)}
+   ${miniRoom(r)}<p class="mut" style="display:block;margin:0">أرقام الجدران هنا هي نفسها على المخطط. الأرقام الصغيرة في الدوائر هي الزوايا.</p>
    <p style="margin:6px 0">المساحة <b>${(Math.abs(area(r.poly))/1e4).toFixed(2)} م²</b>. اكتب الطول الحقيقي لكل جدار من الداخل بالسنتيمتر، ثم اضغط خارج الخانة.</p>
-   <table class="stab"><thead><tr><th>الجدار</th><th>الطول (سم)</th><th>السماكة</th></tr></thead><tbody>${r.poly.map((p,i)=>`<tr><td><b>ج${i+1}</b></td><td><input type="number" inputmode="decimal" data-sl="${i}" value="${Math.round(dist(p,r.poly[(i+1)%n])*10)/10}"></td><td><input type="number" inputmode="decimal" data-st="${i}" value="${ET(r,i)}"></td></tr>`).join('')}</tbody></table>
+   <table class="stab"><thead><tr><th>الجدار</th><th>الطول من الداخل (سم)</th><th>السماكة</th></tr></thead><tbody>${r.poly.map((p,i)=>`<tr><td><b>ج${i+1}</b></td><td><input type="number" inputmode="decimal" data-sl="${i}" value="${Math.round(dist(p,r.poly[(i+1)%n])*10)/10}"></td><td><input type="number" inputmode="decimal" data-st="${i}" value="${ET(r,i)}"></td></tr>`).join('')}</tbody></table>
    <label class="chk" style="margin:6px 0"><input type="checkbox" id="sfol" ${P.set.follow!==false?'checked':''}> حرّك الغرف الملاصقة معها</label>
    <h3 style="margin:12px 0 4px">الأبواب والنوافذ</h3>
-   ${ops.length?ops.map(o=>`<div class="row sop" data-so="${o.id}"><b>${o.kind==='door'?'باب':'نافذة'} على ج${o.edge+1}</b><label class="f">العرض<input type="number" inputmode="decimal" data-sk="w" value="${o.w}"></label><label class="f">يبعد عن بداية الجدار<input type="number" inputmode="decimal" data-sk="at" value="${o.at}"></label>${o.kind==='door'?'<button data-sf="flip" title="عكس جهة الفتح">⇆</button><button data-sf="side" title="داخل/خارج">⇅</button>':''}<button data-sd="1" class="dng">حذف</button></div>`).join(''):'<p class="mut" style="display:block">لا يوجد.</p>'}
-   <div class="row sadd" style="margin-top:6px"><label class="f">أضف<select id="sak"><option value="door">باب</option><option value="win">نافذة</option></select></label><label class="f">على<select id="sae">${r.poly.map((p,i)=>`<option value="${i}">ج${i+1}</option>`).join('')}</select></label><label class="f">العرض<input type="number" inputmode="decimal" id="saw" value="${P.set.doorW||90}"></label><label class="f">يبعد<input type="number" inputmode="decimal" id="saa" placeholder="الوسط"></label><button id="sadd" class="pri">إضافة</button></div>
+   ${ops.length?ops.map(o=>`<div class="row sop" data-so="${o.id}"><b>${o.kind==='door'?'باب':'نافذة'} على ج${o.edge+1}</b><label class="f">العرض<input type="number" inputmode="decimal" data-sk="w" value="${o.w}"></label><label class="f">يبعد عن الزاوية ${o.edge+1} (سم)<input type="number" inputmode="decimal" data-sk="at" value="${o.at}"></label>${o.kind==='door'?'<button data-sf="flip" title="عكس جهة الفتح">⇆</button><button data-sf="side" title="داخل/خارج">⇅</button>':''}<button data-sd="1" class="dng">حذف</button></div>`).join(''):'<p class="mut" style="display:block">لا يوجد.</p>'}
+   <div class="row sadd" style="margin-top:6px"><label class="f">أضف<select id="sak"><option value="door">باب</option><option value="win">نافذة</option></select></label><label class="f">على<select id="sae">${r.poly.map((p,i)=>`<option value="${i}">ج${i+1}</option>`).join('')}</select></label><label class="f">العرض<input type="number" inputmode="decimal" id="saw" value="${P.set.doorW||90}"></label><label class="f"><span id="saal">يبعد عن الزاوية 1 (سم)</span><input type="number" inputmode="decimal" id="saa" placeholder="فارغ = في الوسط"></label><button id="sadd" class="pri">إضافة</button></div>
    <h3 style="margin:12px 0 4px">الأعمدة</h3>
    ${cols.length?cols.map(c=>`<div class="row sop" data-sc="${c.id}"><b>عمود</b><label class="f">العرض<input type="number" inputmode="decimal" data-ck="w" value="${c.w}"></label><label class="f">العمق<input type="number" inputmode="decimal" data-ck="h" value="${c.h}"></label><button data-cs="1">تحريك</button><button data-cd="1" class="dng">حذف</button></div>`).join(''):'<p class="mut" style="display:block">لا يوجد.</p>'}
    <div class="row sadd" style="margin-top:6px"><label class="f">عمود في الزاوية<select id="scv">${r.poly.map((p,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label><label class="f">العرض<input type="number" inputmode="decimal" id="scw" value="${P.set.colW||30}"></label><label class="f">العمق<input type="number" inputmode="decimal" id="sch" value="${P.set.colH||30}"></label><button id="scadd">إضافة</button></div>
@@ -731,19 +735,20 @@ function roomSheet(box){const r=RB(sel);if(!r){box.innerHTML='';return}NBC=null;
   const redraw=()=>{save();drawFg();roomSheet(box)};
   $('#sn').oninput=e=>{r.name=e.target.value;save();drawFg()};
   $('#sfol').onchange=e=>{P.set.follow=e.target.checked;save()};
-  box.querySelectorAll('[data-sl]').forEach(inp=>inp.onchange=()=>{const L=lenIn(inp.value);if(!L||L<=0)return;const i=+inp.dataset.sl;pushUndo();const before=nbSnapshot(r);setLen(r,i,L);let k=0;if(P.set.follow!==false)k=followNeighbors(r,before);redraw();toast(k?'تعدلت الغرفة والغرف الملاصقة':'تعدلت الغرفة')});
+  box.querySelectorAll('[data-sl]').forEach(inp=>inp.onchange=()=>{const L=lenIn(inp.value);if(!L||L<=0)return;const i=+inp.dataset.sl;pushUndo();const before=nbSnapshot(r);const l0=r.poly.map((p,j)=>dist(p,r.poly[(j+1)%n]));setLen(r,i,L);let k=0;if(P.set.follow!==false)k=followNeighbors(r,before);const chg=r.poly.map((p,j)=>j).filter(j=>j!==i&&Math.abs(dist(r.poly[j],r.poly[(j+1)%n])-l0[j])>1);redraw();if(chg.length){chg.forEach(j=>{const tr=box.querySelector(`[data-sl="${j}"]`)?.closest('tr');if(tr)tr.style.background='color-mix(in srgb,var(--warn) 25%,transparent)'});toast('انتبه: تغيّر طول '+chg.map(j=>'ج'+(j+1)).join(' و')+' أيضاً. راجعه')}else toast(k?'تعدلت الغرفة والغرف الملاصقة':'تعدلت الغرفة')});
   box.querySelectorAll('[data-st]').forEach(inp=>inp.onchange=()=>{const t=num(inp.value);if(!t||t<=0)return;const i=+inp.dataset.st;pushUndo();const k=NB(r,i);(r.th=r.th||{})[i]=t;if(k.nb.length&&k.gap!=null&&P.set.follow!==false){const a=r.poly[i],b=r.poly[(i+1)%n];const L=dist(a,b)||1;const nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L,d=t-k.gap;k.nb.forEach(x=>{const m=x.r.poly.length;[x.i%m,(x.i+1)%m].forEach(j=>{const p=x.r.poly[j];x.r.poly[j]=[r1(p[0]+nx*d),r1(p[1]+ny*d)]})})}k.nb.forEach(x=>{(x.r.th=x.r.th||{})[x.i]=t});redraw()});
   box.querySelectorAll('[data-so]').forEach(row=>{const o=P.openings.find(x=>x.id===row.dataset.so);if(!o)return;
     row.querySelectorAll('[data-sk]').forEach(inp=>inp.onchange=()=>{const v=num(inp.value);if(v==null||v<0)return;pushUndo();o[inp.dataset.sk]=v;redraw()});
     row.querySelectorAll('[data-sf]').forEach(b=>b.onclick=()=>{pushUndo();if(b.dataset.sf==='flip')o.flip=!o.flip;else o.side=-(o.side||1);redraw()});
     row.querySelector('[data-sd]').onclick=()=>{pushUndo();P.openings=P.openings.filter(x=>x!==o);redraw()}});
+  $('#sae').onchange=e=>{$('#saal').textContent='يبعد عن الزاوية '+(+e.target.value+1)+' (سم)'};
   $('#sak').onchange=e=>{$('#saw').value=e.target.value==='door'?(P.set.doorW||90):(P.set.winW||120)};
   $('#sadd').onclick=()=>{const k=$('#sak').value,i=+$('#sae').value,W=num($('#saw').value)||(k==='door'?90:120);const L=dist(r.poly[i],r.poly[(i+1)%n]);if(L<W+2){toast('الجدار أقصر من الفتحة');return}
     let at=num($('#saa').value);if(at==null)at=(L-W)/2;at=Math.max(0,Math.min(L-W,at));pushUndo();if(k==='door')P.set.doorW=W;else P.set.winW=W;
     (P.openings=P.openings||[]).push({id:uid('o'),kind:k,rid:r.id,edge:i,w:W,at:r1(at),side:-1,flip:false,h:k==='door'?210:120,sill:k==='door'?0:100});redraw()};
   box.querySelectorAll('[data-sc]').forEach(row=>{const c=P.cols.find(x=>x.id===row.dataset.sc);if(!c)return;
     row.querySelectorAll('[data-ck]').forEach(inp=>inp.onchange=()=>{const v=num(inp.value);if(!v||v<=0)return;pushUndo();c[inp.dataset.ck]=v;redraw()});
-    row.querySelector('[data-cs]').onclick=()=>{const id=c.id;clearSel();selC=id;drawFg();selPanel()};
+    row.querySelector('[data-cs]').onclick=()=>{const id=c.id,back=r.id;clearSel();selC=id;colBack=back;drawFg();selPanel()};
     row.querySelector('[data-cd]').onclick=()=>{pushUndo();P.cols=P.cols.filter(x=>x!==c);redraw()}});
   $('#scadd').onclick=()=>{const i=+$('#scv').value,w=num($('#scw').value)||30,h=num($('#sch').value)||30;const v=r.poly[i],nx=r.poly[(i+1)%n],pv=r.poly[(i-1+n)%n];const d1=dist(v,nx)||1,d2=dist(v,pv)||1;
     const e1=[(nx[0]-v[0])/d1,(nx[1]-v[1])/d1],e2=[(pv[0]-v[0])/d2,(pv[1]-v[1])/d2];const horiz=Math.abs(e1[0])>Math.abs(e1[1]);const a1=horiz?w:h,a2=horiz?h:w;
@@ -786,7 +791,7 @@ async function addRoom(poly){pushUndo();const np=normPoly(poly.map(p=>[r1(p[0]),
 function finishPoly(){if(draft.length<3)return;const d=draft;draft=[];if(Math.abs(area(d))<1000){toast('الغرفة صغيرة جداً');planView(true);return}addRoom(d)}
 async function calibrate(){const[a,b]=calPts;calPts=[];const px=dist(a,b);if(px<1){drawFg();return}const v=await askText('الطول الحقيقي لهذا الخط بالسنتيمتر','','number');const D=num(v);if(!D){drawFg();return}
   pushUndo();const f=D/px;const i=P.bg.img;i.s*=f;i.ox*=f;i.oy*=f;i.cal=true;const sc=p=>[r1(p[0]*f),r1(p[1]*f)];P.rooms.forEach(r=>r.poly=r.poly.map(sc));(P.walls||[]).forEach(w=>{w.a=sc(w.a);w.b=sc(w.b)});prepBg();save();tool='select';planView();toast('تمت المعايرة')}
-function selPanel(){const box=$('#selp');setTimeout(()=>{const x=box&&box.querySelector('.selx');if(x)x.onclick=()=>{clearSel();drawFg();selPanel()}},0);if(!box)return;if(!editMode){if(view.name!=='plan'){box.innerHTML='';return}if(selC){colPanel(box);return}if(sel){roomSheet(box);return}box.innerHTML='';return}
+function selPanel(){const box=$('#selp');setTimeout(()=>{const x=box&&box.querySelector('.selx');if(x)x.onclick=()=>{const back=!editMode&&selC&&colBack&&RB(colBack)?colBack:null;clearSel();if(back)sel=back;drawFg();selPanel()}},0);if(!box)return;if(!editMode){if(view.name!=='plan'){box.innerHTML='';return}if(selC){colPanel(box);return}if(sel){roomSheet(box);return}box.innerHTML='';return}
   if(SK){sketchPanel();return}if(selE){edgePanel(box);return}if(selC){colPanel(box);return}
   if(selW){const w=(P.walls||[]).find(x=>x.id===selW);if(!w){box.innerHTML='';return}
     box.innerHTML=`<div class="card"><button class="selx" aria-label="إغلاق" style="float:left;min-width:44px">×</button><h3 style="margin-top:0">جدار</h3><div class="grid"><label class="f">الطول (سم)<input type="number" inputmode="decimal" id="wlen" value="${r1(dist(w.a,w.b))}"></label><label class="f">السماكة (سم)<input type="number" inputmode="decimal" id="wth" value="${w.t}"></label></div>
